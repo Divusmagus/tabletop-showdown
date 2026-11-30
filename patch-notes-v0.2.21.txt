@@ -1,0 +1,5 @@
+TABLETOP SHOWDOWN v0.2.21 (small patch)
+
+- Match replays now save who played: in local matches the human player is saved under your nickname
+  instead of "P1" (two people on one device: "P1 (name's device)" and "P2"). Online matches already
+  used everyone's names, and CPUs are saved as "CPU".

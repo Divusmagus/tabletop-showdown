@@ -3819,12 +3819,15 @@ function demoNew(...args){const s=SIM.newMatch(...args); // every real match sta
 function demoRec(f,I){if(!DEMO.on||attract)return;DEMO.inp[f]=I.slice();if(f>=DEMO.n)DEMO.n=f+1}
 function demoRle(a){const out=[];let v=null,c=0;const put=()=>{if(c)out.push(v.toString(36)+(c>1?'*'+c.toString(36):''))};for(const x of a){if(x===v)c++;else{put();v=x;c=1}}put();return out.join(',')}
 function demoUnrle(str){const a=[];if(!str)return a;for(const part of str.split(',')){const[v,c]=part.split('*');const x=parseInt(v,36),k=c?parseInt(c,36):1;for(let j=0;j<k;j++)a.push(x)}return a}
+function demoName(i){ // who played each slot: online names come from the room; locally the one human is this device's nickname
+  if(demoIsCpu(i))return 'CPU';if(mode==='online')return slotName(i);
+  const hum=S.f.map((_,k)=>k).filter(k=>!demoIsCpu(k));return hum.length===1&&MYNAME?MYNAME:'P'+(i+1)+(MYNAME&&i===hum[0]?' ('+MYNAME+'\'s device)':'')}
 function demoIsCpu(i){return mode==='online'?!!(NET.cpu&&NET.cpu[i]):!!cpuOn[i]}
 function demoEnd(){if(!DEMO.on||!S)return;DEMO.on=false;const n=S.f.length,st=STAGES[S.stage]||{};
   const per=[...Array(n)].map((_,p)=>{const a=new Array(DEMO.n);for(let f=0;f<DEMO.n;f++)a[f]=(DEMO.inp[f]&&DEMO.inp[f][p])||0;return demoRle(a)});
   const d={format:'tabletop-showdown-replay',v:1,version:VERSION,build:BUILD,date:DEMO.date,mode:DEMO.mode,args:DEMO.args,
     stage:{id:st.id,name:st.name},rules:S.rules||null,
-    players:S.f.map((f,i)=>({slot:i,fighter:CH[f.c].name,id:CH[f.c].id,name:slotName(i),cpu:demoIsCpu(i),diff:demoIsCpu(i)?(mode==='online'?'normal':cpuDiffs[i]||diff):null,team:S.team?S.team[i]:null})),
+    players:S.f.map((f,i)=>({slot:i,fighter:CH[f.c].name,id:CH[f.c].id,name:demoName(i),cpu:demoIsCpu(i),diff:demoIsCpu(i)?(mode==='online'?'normal':cpuDiffs[i]||diff):null,team:S.team?S.team[i]:null})),
     frames:DEMO.n,result:{winner:S.winner,winnerFighter:S.winner>=0?CH[S.f[S.winner].c].name:null,overAt:S.frame-S.pt,hp:S.f.map(f=>Math.round(f.hp)),wins:S.f.map(f=>f.wins||0),stats:S.stats||null},
     inputs:per,inputBits:'L1 R2 Up4 Block8 Light16 Heavy32 S1:64 S2:128 Super256 Down512; one string per player, run-length "value*count" in base 36, one value per 60Hz frame'};
   lastDemo=d;try{const list=demoList();list.unshift(d);while(list.length>DEMO_MAX)list.pop();
@@ -3879,7 +3882,7 @@ $('oSelect').onclick=()=>{if(mode==='replay'){endReplay();toAttract();openDemos(
    side's input is predicted (= their last known input) and, when the real one arrives and differs,
    the game rewinds to that frame and replays it. The simulation is deterministic, so both sides
    end up identical. */
-const VERSION='0.2.20'; // shown on the title screen; online players must match
+const VERSION='0.2.21'; // shown on the title screen; online players must match
 const BUILD='tts-'+VERSION+'-'+CH.length+'-'+STAGES.length;
 $('verTag').textContent='v'+VERSION;
 /* ---- nickname: asked once per device before the main menu, shown to the other players online (display only, never in the sim) ---- */

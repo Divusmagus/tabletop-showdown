@@ -26,6 +26,7 @@ h1.logo{margin:0 0 6px;line-height:0}h1.logo img{width:min(560px,86vw);height:au
 h2{font-size:clamp(30px,5vw,44px);color:var(--gold);text-shadow:3px 3px 0 #000;margin-bottom:10px}
 .sub{color:var(--dim);margin:6px 0 22px}
 .menu{display:grid;gap:12px;max-width:420px}
+.drow{display:flex;gap:8px;align-items:center;background:#0006;border-radius:10px;padding:8px 10px}.drow .dtxt{flex:1;font-size:14px;line-height:1.3;text-align:left}.drow .dtxt b{font-size:16px}.drow button{padding:8px 12px;font-size:15px}
 button{font:inherit;color:var(--ink);background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:12px 18px;min-height:48px;cursor:pointer;text-align:left}
 button:hover,button:focus-visible{border-color:var(--gold);outline:none}
 button.big{font-family:Bangers,Impact,sans-serif;font-size:28px;letter-spacing:.04em}
@@ -202,8 +203,19 @@ kbd{font:600 12px Rubik,sans-serif;background:#000;border:1px solid var(--line);
       <label class="vol">Music <span id="vMusicN"></span><input type="range" min="0" max="100" step="1" id="vMusic"></label>
       <label class="vol">Sound effects <span id="vSfxN"></span><input type="range" min="0" max="100" step="1" id="vSfx"></label>
       <button class="big" id="setName" type="button">Change nickname<small id="setNameNow"></small></button>
+      <button class="big" id="setDemos" type="button">Match replays<small>Watch or download your last 5 matches</small></button>
       <p class="note">Saved on this device. Songs are levelled to roughly the same loudness, but tune these to taste.</p>
       <button class="big" id="setBack" type="button">Back</button>
+    </div>
+  </div></section>
+  <section class="screen" id="sDemos"><div class="wrap">
+    <h2>Match replays</h2>
+    <p class="note">Your last 5 finished matches are kept on this device. A replay is the match's setup plus every button press, so it plays back exactly. Replays from an older version of the game may not play back correctly.</p>
+    <div class="menu" id="demoList" style="max-width:680px"></div>
+    <div class="menu" style="max-width:680px">
+      <button class="big" id="demoAll" type="button">Download all</button>
+      <button class="big" id="demoOpen" type="button">Watch a replay file<small>A replay someone sent you (.json)</small></button><input type="file" id="demoFile" accept=".json,.txt,application/json" style="display:none">
+      <button class="big" id="demoBack" type="button">Back</button>
     </div>
   </div></section>
   <section class="screen" id="sPause"><div class="wrap">
@@ -229,6 +241,7 @@ kbd{font:600 12px Rubik,sans-serif;background:#000;border:1px solid var(--line);
     <div class="menu">
       <button class="big" id="oRematch" type="button">Rematch</button>
       <button class="big" id="oSelect" type="button">Character select</button>
+      <button class="big" id="oDemo" type="button">Download replay</button>
       <button class="big" id="oQuit" type="button">Quit to title</button>
     </div>
   </div></section>
@@ -248,6 +261,7 @@ try{for(const k of ['pixel','binds','audio','setup','name']){const o=localStorag
 const W=960,H=540,BASE_FLOOR=470,GRAV=0.8,WALL_L=20,WALL_R=940,FPS=60;
 let FLOOR=BASE_FLOOR; // ground height: per stage (STAGE.floorY), set by setStage
 const K={L:1,R:2,U:4,B:8,LP:16,HP:32,S1:64,S2:128,SU:256,D:512}; // D = down: drops through a platform when tapped on one, otherwise blocks like B
+const TEN_GRAB_SU=7; // Cheese Grater windup (was 12); hits during the windup and grab can't stop it
 /* ---------- stages: floor segments (gaps allowed), an optional water pit, platforms, spawns, hazard ---------- */
 const STAGES=[
   {id:'erebus',name:"Erebus's Lair",camp:'Through Rough Tides',floor:[[WALL_L,355],[595,WALL_R]], // measured from the painted background
@@ -480,8 +494,8 @@ const CH=[
  walkArmor:true,col:'#7a5a3a',col2:'#9aa0a8',skin:'#d9a07f',w:66,h:86,hp:1140,spd:3.4,jump:-13.5,weight:1.4,pow:1.15,
  blurb:'Battlerager dwarf in spiked armor. Shrugs off the damage of a small hit while he waddles in (big hits still land). Fears soap.',
  moves:Object.assign(normals({reach:4}),{
-  s1:mv({n:'Cheese Grater',d:'Unblockable grab: grinds them on his spikes, then throws. If nobody is in reach when pressed, he dashes forward instead (no grab)',su:12,ac:4,re:32,dmg:0,box:[10,-80,36,70],grab:true,cd:120,
-    start:(s,a)=>{const d=opp(s,a);if(Math.abs(d.x-a.x)>46+CH[d.c].w/2){a.md.dash=1;a.cd.s1=TEN_DASH_CD}},
+  s1:mv({n:'Cheese Grater',d:'Unblockable grab: grinds them on his spikes, then throws. Hits can\'t stop it (he still takes the damage). If nobody is in reach when pressed, he dashes forward instead (no grab)',su:TEN_GRAB_SU,armor:[0,TEN_GRAB_SU+4],armorCap:9999,ac:4,re:32,dmg:0,box:[10,-80,36,70],grab:true,cd:120,
+    start:(s,a)=>{const d=opp(s,a);if(Math.abs(d.x-a.x)>46+CH[d.c].w/2){a.md.dash=1;a.cd.s1=TEN_DASH_CD;a.armorHp=0}},
     tick:(s,a,f,m)=>{if(!a.md.dash)return;if(f<TEN_DASH_F&&a.ground)a.vx=a.face*TEN_DASH_V;else if(f===TEN_DASH_F)a.mf=m.len-8}}),
   s2:mv({n:'Stink Cloud',d:'Leaves a cloud that slows and chips anyone inside',su:16,ac:1,re:14,dmg:0,box:[0,0,0,0],cd:420,
     tick:(s,a,f)=>{if(f===16){s.zones.push({k:'stink',o:a.i,x:a.x,y:a.y,w:220,h:160,life:300,tk:0});say(s,a.x,a.y-110,'*SNIFF*','#9bd35a',24)}}}),
@@ -1113,10 +1127,13 @@ function tickMove(s,f){
 }
 
 /* ---------- control: turns an input bitmask into actions ---------- */
+const BUF={t:6,bits:K.LP|K.HP|K.S1|K.S2|K.SU|K.U}; // input buffer: a press made up to 6 frames before you can act still happens
+function bufIn(f,inp){const pr=inp&~f.prev;f.prev=inp;if(pr&BUF.bits){f.bufB=(f.bufT>0?f.bufB:0)|(pr&BUF.bits);f.bufT=BUF.t}else if(f.bufT>0&&--f.bufT===0)f.bufB=0;return pr}
 function control(s,f,inp){
-  const pr=inp&~f.prev;f.prev=inp;
+  let pr=bufIn(f,inp);
   if(s.phase!=='fight')return;
   if(!['idle','walk','jump','block'].includes(f.st))return;
+  if(f.bufT>0){pr|=f.bufB;f.bufB=0;f.bufT=0} // free to act: anything pressed during the last few frames of an attack, hitstun or hit-freeze comes out now
   const c=CH[f.c];
   const dir=((inp&K.R)?1:0)-((inp&K.L)?1:0);
   if(dir)f.face=dir; // free facing: you face the way you last pressed (ground or air, and while blocking), so a direction + attack on the same frame turns first. Locked during attacks, hits and stuns
@@ -1371,7 +1388,7 @@ function step(s,inputs){
   if(s.shake>0)s.shake--;
   for(const e of s.fx)e.t++;
   s.fx=s.fx.filter(e=>e.t<e.life);
-  if(s.freeze>0){s.freeze--;for(const f of s.f)f.prev=inputs[f.i];return}
+  if(s.freeze>0){s.freeze--;for(const f of s.f)bufIn(f,inputs[f.i]);return} // presses during hit-freeze go into the buffer instead of being lost
   if(STAGE.swing)swingStep(s);
 
   if(s.phase==='intro'){s.pt++;if(s.pt===1)say(s,W/2,200,'ROUND '+s.round,'#f2b134',80);if(s.pt===70)say(s,W/2,210,'FIGHT!','#e0442f',96);if(s.pt>=80)s.phase='fight'}
@@ -1510,6 +1527,29 @@ const SPECIAL_RANGE={frica:{s1:[0,120],s2:[0,700]},madog:{s1:[60,420],s2:[0,140]
   calder:{s1:[220,850],s2:[90,600]},dino:{s1:[160,900],s2:[100,480]},kuck:{s1:[140,520],s2:[60,700]},vega:{s1:[120,700],s2:[80,600]},squirm:{s1:[160,800],s2:[0,260]},nettor:{s1:[0,110],s2:[60,230]},heavyrail:{s1:[120,700],s2:[60,250]},owen:{s1:[90,600],s2:[0,420]},tedd:{s1:[40,420],s2:[0,95]},bof:{s1:[60,230],s2:[0,125]},chief:{s1:[60,620]},soren:{s1:[30,170],s2:[160,720]}};
 // react: [fastest, slowest] frames between decisions (60 frames = 1s). Humans react in roughly 12-18 frames.
 const CPU_DIFF={easy:{react:[22,36],block:0.15,aggr:0.35,adapt:0.3},normal:{react:[15,26],block:0.45,aggr:0.55,adapt:0.7},hard:{react:[11,19],block:0.75,aggr:0.75,adapt:1}};
+// What the CPU knows about its opponent's moves: how far each ready attack reaches, and when they're stuck in recovery
+const CPU_CLOSE={}; // close-range specials worth staying out of (range ends within 260), from SPECIAL_RANGE
+for(const id in SPECIAL_RANGE)for(const k of['s1','s2']){const r=SPECIAL_RANGE[id][k];if(r&&r[1]<=260&&!(id==='squirm'&&k==='s2'))(CPU_CLOSE[id]=CPU_CLOSE[id]||[]).push([k,r[0],r[1]])}
+function cpuReach(f,k){const m=CH[f.c].moves[k];return m&&m.box?m.box[0]+m.box[2]:0} // centre to the far edge of a move's hitbox
+function cpuRead(s,me,d){
+  const dc=CH[d.c],m=d.st==='atk'&&d.mv?dc.moves[d.mv]:null,free=['idle','walk','block','jump'].includes(d.st);
+  let rec=0;if(m&&d.mv!=='su'){const end=m.wins&&m.wins.length?m.wins[m.wins.length-1][1]:m.su+(m.ac||1);if(d.mf>=end&&!m.grab)rec=m.len-d.mf} // frames left in a whiffed/finished attack: free hits
+  if(d.st==='land'||d.st==='bstun')rec=0;
+  const grab=dc.id==='tenebrund'&&d.cd.s1<=0&&d.ground&&free?46+CH[me.c].w/2+8:0; // Cheese Grater: unblockable, and hits don't stop it
+  const grabbing=dc.id==='tenebrund'&&m&&d.mv==='s1'&&!d.md.dash&&d.mf<m.su+4;
+  let zone=null;if(free)for(const[k,lo,hi]of CPU_CLOSE[dc.id]||[])if(d.cd[k]<=0&&(!zone||hi>zone[1]))zone=[lo,hi]; // a ready close-range special
+  const punish=(dc.id==='squirm'&&d.specter>0)||d.counter>0; // hitting them in melee backfires (specter lash-back, Feng's Divine Decree)
+  return{rec,grab,grabbing,zone,punish,free}}
+// Personality by role: rushdown presses, heavies block more, zoners back off harder, grapplers go for the grab
+const CPU_PERS={Rushdown:{aggr:0.12,block:-0.1},Grappler:{aggr:0.08},Heavy:{aggr:-0.05,block:0.1},Zoner:{aggr:0.05,flee:0.35}};
+// Areas worth staying out of when an enemy made them: [half width, height above its y (or 0: full height), y is the centre?]
+const CPU_AVOID={stink:1,smoke:1,dfire:1,pillar:1,pattern:1};
+function cpuZoneSpan(z){const w=z.w||200;return{x0:z.x-w/2,x1:z.x+w/2,top:z.k==='pillar'?-1e9:z.k==='pattern'?z.y-(z.h||0)/2:z.y-(z.h||200),urgent:z.k==='pillar'||z.k==='pattern'}}
+function cpuWatch(s,me,d,mem){ // learn the opponent's habits: which moves they use, how often they shoot, how often they jump in
+  const H=mem.H||(mem.H={_t:0});
+  if(d.useN!==mem.oppN){if(mem.oppN!==undefined&&d.st==='atk'&&d.mv){H[d.mv]=(H[d.mv]||0)+1;H._t++;const m=CH[d.c].moves[d.mv];if(m&&!m.dmg&&!m.grab&&d.mv!=='su')H._proj=(H._proj||0)+1}mem.oppN=d.useN}
+  if(!d.ground&&mem.wasG&&Math.abs(me.x-d.x)<320&&(d.vx===0||Math.sign(d.vx)===Math.sign(me.x-d.x))){H._jin=(H._jin||0)+1;H._t++}
+  mem.wasG=d.ground;return H}
 function cpuInput(s,i,diff,mem){ // free facing: when the CPU attacks, blocks or uses a special it turns to face its opponent first (the brain was written for auto-facing)
   let o=cpuStage(s,i,diff,mem);const me=s.f[i],d=opp(s,me);
   if(CH[me.c].id==='dino'&&d){const dd=Math.abs(d.x-me.x); // Dino: draw the bow longer the farther away they are; rope arrow only to get away
@@ -1541,8 +1581,36 @@ function cpuStage(s,i,diff,mem){ // stage awareness wrapped around the fighting 
       if(near)return(o&~(K.L|K.R|K.B))|((inRoom&&late)===(h.lock===0)?K.L:K.R); // clear the doorway: back into the room if it's too late, else out
       if(inRoom&&!late)return(o&~(K.L|K.R|K.B))|(h.lock===0?K.R:K.L); // get out before the airlock seals
       const d=opp(s,me);if(diff!=='easy'&&me.ground&&Math.abs(d.x-dw.x)<DOOR_CRUSH.r+90&&Math.abs(d.x-me.x)<90&&Math.sign(dw.x-d.x)===Math.sign(d.x-me.x)&&h.warn<45)return K.HP|(d.x>me.x?K.R:K.L)}} // shove them into the closing door
+  {const d=opp(s,me),D=CPU_DIFF[diff]||CPU_DIFF.normal;
+   if(d&&d.st!=='ko'&&me.st!=='ko'&&s.phase==='fight'){
+    if(!mem.r2)mem.r2=(i+3)*7919;const r=()=>{mem.r2=(mem.r2*1103515245+12345)&0x7fffffff;return mem.r2/0x7fffffff};
+    const H=cpuWatch(s,me,d,mem),tot=H._t||0,share=k=>tot>=6?(H[k]||0)/tot:0,dx=d.x-me.x,to=dx>0?K.R:K.L;
+    // anti-air: they jumped at me and are coming down in reach of my heavy
+    if(!d.ground){if(mem.airAt==null){mem.airAt=s.frame;mem.aaRoll=r()}}else mem.airAt=null;
+    if(free&&me.ground&&mem.airAt!=null&&s.frame-mem.airAt>=D.react[0]&&mem.aaRoll<D.adapt*(0.45+0.5*share('_jin'))){
+      const reach=cpuReach(me,'h')+CH[d.c].w/2;
+      if(Math.abs(dx)<reach+20&&d.y<me.y-30&&d.y>me.y-170&&(d.vy>0||Math.sign(d.vx)===-Math.sign(dx))){mem.aaRoll=2;return K.HP|to}}
+    // jump over low projectiles coming at me (instead of eating or blocking them)
+    if(free&&me.ground){if(!mem.jp)mem.jp=new WeakSet();
+      for(const p of s.proj){if(p.o===i||mem.jp.has(p)||(s.f[p.o]&&sideOf(s,s.f[p.o])===sideOf(s,me)))continue;const vx=p.vx||0;
+        if(Math.abs(vx)<1||Math.sign(vx)!==Math.sign(me.x-p.x))continue;
+        const gap=Math.abs(me.x-p.x)-hw-(p.w||0)/2,tt=gap/Math.abs(vx);if(tt<3||tt>12)continue;
+        if(p.y+(p.h||0)/2<me.y-75||(p.h||0)>80)continue; // high shots and tall walls aren't worth jumping
+        mem.jp.add(p);if(r()<D.adapt*(0.5+0.4*share('_proj')))return(o&(K.L|K.R))|K.U}}
+    // get out of (and don't walk into) enemy areas: stink cloud, smoke, flames, Feng's pillar, the Static pattern
+    if(free&&me.ground)for(const z of s.zones){if(!CPU_AVOID[z.k]||z.o===i||(s.f[z.o]&&sideOf(s,s.f[z.o])===sideOf(s,me)))continue;
+      const Z=cpuZoneSpan(z);if(me.y<Z.top)continue;
+      const inside=me.x>Z.x0-hw&&me.x<Z.x1+hw;if(!mem.zr)mem.zr=new WeakMap();if(!mem.zr.has(z))mem.zr.set(z,r());
+      if(!(Z.urgent||mem.zr.get(z)<D.adapt))continue;
+      if(inside){let goL=me.x-Z.x0<Z.x1-me.x;if(goL&&Z.x0-hw<WALL_L+10)goL=false;if(!goL&&Z.x1+hw>WALL_R-10)goL=true;
+        const foeIn=d.x>Z.x0&&d.x<Z.x1;if(Z.urgent||!foeIn||!(o&(K.LP|K.HP|K.S1|K.S2|K.SU)))return(o&~(K.L|K.R|K.B))|(goL?K.L:K.R)}
+      else{const into=(o&K.R)&&me.x<Z.x0&&me.x+hw>Z.x0-25||(o&K.L)&&me.x>Z.x1&&me.x-hw<Z.x1+25;if(into&&(Z.urgent||!(d.x>Z.x0&&d.x<Z.x1)))return o&~(K.L|K.R)}}
+   }}
   if(STAGE.blocks&&me.ground&&free&&CH[me.c].id!=='dask'&&(o&(K.L|K.R))&&!(o&K.U))for(const b of STAGE.blocks){ // hop over a fallen tree in the way
     const r=(o&K.R)&&me.x+hw>=b.x0-8&&me.x<b.x0,l=(o&K.L)&&me.x-hw<=b.x1+8&&me.x>b.x1;if((r||l)&&me.y>b.top+3){mem.esc=!mem.esc;return o|(mem.esc?K.U:0)}}
+  if(me.ground&&free&&(o&(K.L|K.R))&&!(o&K.U))for(const z of s.zones)if(z.k==='kdavid'&&z.ground&&z.o!==i&&s.f[z.o]&&sideOf(s,s.f[z.o])!==sideOf(s,me)){ // statue David in the way: jump him
+    const b=kuckStatueBox(z),r=(o&K.R)&&me.x+hw>=b[0]-10&&me.x<b[0]+b[2]/2,l=(o&K.L)&&me.x-hw<=b[0]+b[2]+10&&me.x>b[0]+b[2]/2;
+    if((r||l)&&me.y>b[1]+3&&me.y-CH[me.c].h<z.y){mem.esc=!mem.esc;if(mem.esc){mem.nav={aim:r?b[0]+b[2]+hw+20:b[0]-hw-20,up:b[1]};return(o&(K.L|K.R))|K.U}return o&(K.L|K.R)}}
   if(!P)return o;
   if(inPit(me)&&me.ground&&free){const left=P.x1>=WALL_R-1||me.x<(P.x0+P.x1)/2,wall=left?P.x0+hw:P.x1-hw,out=left?K.L:K.R;
     if(Math.abs(me.x-wall)>8)return out;mem.nav={aim:left?P.x0-40:P.x1+40,up:FLOOR};mem.esc=!mem.esc;return(mem.esc?K.U:0)|out} // tap jump (a held button only jumps once)
@@ -1550,7 +1618,7 @@ function cpuStage(s,i,diff,mem){ // stage awareness wrapped around the fighting 
     if(into&&inPit(opp(s,s.f[i])))return o&~(K.L|K.R)} // let them come out to you
   return o}
 function cpuBrain(s,i,diff,mem){
-  const me=s.f[i],d=opp(s,me),c=CH[me.c],D=CPU_DIFF[diff]||CPU_DIFF.normal;
+  const me=s.f[i],d=opp(s,me),c=CH[me.c],D0=CPU_DIFF[diff]||CPU_DIFF.normal,PR=CPU_PERS[c.role]||{},D=Object.assign({},D0,{aggr:Math.min(0.95,D0.aggr+(PR.aggr||0)),block:Math.max(0,Math.min(0.95,D0.block+(PR.block||0)))}); // difficulty, nudged by the fighter's role
   if(!mem.r)mem.r=(i+7)*99991;
   const rnd=()=>{mem.r=(mem.r*1103515245+12345)&0x7fffffff;return mem.r/0x7fffffff};
   mem.n=(mem.n||0)+1;
@@ -1588,10 +1656,15 @@ function cpuBrain(s,i,diff,mem){
   const pick=opts=>{let tot=0;for(const q of opts)tot+=q[2]*mult(q[0]);let r=rnd()*tot;for(const q of opts){r-=q[2]*mult(q[0]);if(r<=0){mem.L[q[0]].u++;return q[1]}}return 0};
   const dx=d.x-me.x,to=dx>0?K.R:K.L,away=dx>0?K.L:K.R,dist=Math.abs(dx)-Math.max(0,extents(d)[dx>0?0:1]-CH[d.c].w/2)-Math.max(0,extents(me)[dx>0?1:0]-CH[me.c].w/2); // gap-aware: a big dragon is closer than his centre
   const threat=(d.st==='atk'&&dist<190)||s.proj.some(p=>p.o!==i&&!p.fadeLen&&Math.abs(p.x-me.x)<160&&Math.sign(p.vx)===Math.sign(me.x-p.x));
-  let o=0;
+  let o=0;const T=cpuRead(s,me,d),myR=Math.max(cpuReach(me,'l'),cpuReach(me,'h'))+CH[d.c].w/2-6,smart=rnd()<D.adapt;
+  if(!(T.zone&&dist>=T.zone[0]-10&&dist<=T.zone[1]+25))mem.wait=0;
   const zoner=c.role==='Zoner'||(c.id==='feng'&&CH[d.c].role!=='Zoner'),want=zoner?330:c.role==='Grappler'?60:90;
   if(d.st==='stun'&&dist<140)o=me.meter>=METER?K.SU:(rnd()<0.5?K.HP:K.LP)|to;
-  else if(threat&&me.ground&&me.shield>25&&rnd()<D.block)o=K.B;
+  else if(T.grabbing&&me.ground&&dist<T.grab+70)o=away|K.U; // a grab can't be blocked or stopped: jump away from it
+  else if(T.rec>=7&&smart&&me.ground&&dist<=myR+c.spd*(T.rec-6)&&!T.punish)o=dist<=myR?(T.rec>=14?K.HP:K.LP)|to:to; // they whiffed: get in and punish
+  else if(T.grab&&smart&&me.ground&&dist<T.grab+25&&rnd()<0.7)o=rnd()<0.75?away:away|K.U; // don't stand in grab range
+  else if(threat&&me.ground&&me.shield>25&&rnd()<Math.min(0.95,D.block+(d.st==='atk'&&mem.H&&mem.H._t>=6&&(mem.H[d.mv]||0)/mem.H._t>0.3?0.25*D.adapt:0)))o=K.B; // they lean on this move: expect it and block
+  else if(c.role==='Grappler'&&c.id==='tenebrund'&&me.cd.s1<=0&&me.ground&&dist<46+CH[d.c].w/2&&d.ground&&rnd()<0.6)o=K.S1; // grappler: in grab range, grab
   else if(me.meter>=METER&&rnd()<0.5&&(dist<320||c.id==='frica'||c.id==='salty'||c.id==='madog'||c.suAny))o=K.SU;
   else if(c.id==='tenebrund'&&me.cd.s1<=0&&me.ground&&dist>150&&dist<380&&rnd()<0.3)o=K.S1|to; // dash in
   else if((()=>{ // a special is ready and the enemy is where it works: take the shot (if it hasn't proven useless)
@@ -1606,7 +1679,7 @@ function cpuBrain(s,i,diff,mem){
       if(me.cd.s1<=0)opts.push(['S1',K.S1,0.15]);
       if(me.cd.s2<=0&&c.id!=='dask')opts.push(['S2',K.S2,0.15]);
       o=pick(opts);
-    }else if(zoner)o=away|(rnd()<0.2?K.U:0);
+    }else if(zoner)o=away|(rnd()<0.2+(PR.flee||0)?K.U:0); // zoners: back off (and hop back) to get their distance
     else o=to;
   }else{
     // ranged options: each fighter's usual habit, scaled by how well that move has been working
@@ -1624,6 +1697,11 @@ function cpuBrain(s,i,diff,mem){
   if(c.id==='chief'&&me.cd.s2<=0&&me.ground&&me.hp<me.maxHp*0.8&&dist>200&&rnd()<0.35)o=K.S2; // plant the totem while there's room
   if(c.id==='owen'&&me.cd.s2<=0&&me.ground&&dist<260&&rnd()<0.5)o=K.S2; // pop smoke when they get close (it does no damage itself, so learning alone undervalues it)
   if(c.id==='owen'&&me.ground&&!threat&&s.zones.some(z=>z.k==='smoke'&&z.o===i&&Math.abs(z.x-me.x)<140)&&Math.abs(d.x-me.x)>60&&!s.zones.some(z=>z.k==='smoke'&&z.o===i&&Math.abs(z.x-d.x)<115)&&me.cd.s1<=0&&rnd()<0.4)o=K.S1; // shoot from cover
+  if(smart&&(o&(K.LP|K.HP))&&T.punish&&!(o&K.SU)){ // their specter / counter is up: don't swing into it
+    const R=SPECIAL_RANGE[c.id]||{},rs=[['s1',K.S1],['s2',K.S2]].find(([k])=>me.cd[k]<=0&&R[k]&&dist>=R[k][0]&&dist<=R[k][1]&&R[k][1]>260);
+    o=rs?rs[1]:(d.counter>0?K.B:away)}
+  if(smart&&T.zone&&!zoner&&o===to&&me.ground&&dist>myR&&dist>=T.zone[0]-10&&dist<=T.zone[1]+25&&(mem.wait||0)<45){ // a close-range special is ready: wait at its edge for them to commit
+    mem.wait=(mem.wait||0)+D.react[0];o=dist<T.zone[1]+8?away:0}
   mem.hold=o;return o;
 }
 
@@ -3731,16 +3809,69 @@ const STAGE_INFO={ // details for the stage screen; 'fav'/'unf' name roles, neve
     feat:['Ruined rooftops and a water-tower catwalk on the left','Shallow lake water on the right slows you down','A pier and a moored boat to stand on'],fav:'Fairly even. Zoners and heavies have a slight edge.',unf:'Rushdown fighters and all-rounders who get bogged down in the water.'},
   avernus:{hz:'Infernal war machines',hzd:'Every 14 seconds or so a war machine roars in from one side (watch for the flashing arrows) and drives straight across the ground. The Infernal Rider is easy to hop, the Crusher needs a well-timed jump, and Fat Peggy herself needs a double jump or high ground. Getting hit hurts and launches you the way it was going.',
     feat:['Flat, cracked hellrock with two boulders to hop or stand on (the machines ram straight through them)','Three cracked hilltops in the background, the centre crag highest: up there you are safe from the machines','Fat Peggy parked behind the fight, and Baldur\'s Gate hanging on its chains'],fav:'Grapplers and big close-range bruisers: the boulders and the machines keep the fight tight and up close.',unf:'Zoners and fighters who rely on shooting from range: the machines keep breaking up their spacing and there is nowhere safe to camp on the ground.'}};
-function startMatch(){attract=false;seed=(Date.now()&0xffffff)|1;if(picks.length>2){S=SIM.newMatch(picks,seed,stagePick==='random'?Math.floor(Math.random()*STAGES.length):stagePick,matchRules||undefined);cpuMem=S.f.map(()=>({}));paused=false;show(null);acc=0;last=performance.now();return}S=SIM.newMatch(picks[0],picks[1],seed,stagePick==='random'?Math.floor(Math.random()*STAGES.length):stagePick,matchRules||undefined);cpuMem=[{},{}];paused=false;show(null);acc=0;last=performance.now()}
+/* ---- match replays ("demos", like classic Doom): the sim is deterministic, so a match is just its setup (the newMatch
+   arguments) plus the inputs fed to every step. Finished matches are kept in localStorage (last DEMO_MAX), can be
+   downloaded as JSON, and play back by running a fresh match with the recorded inputs instead of live ones. ---- */
+const DEMO={on:false,n:0},DEMO_KEY='tts-demos',DEMO_MAX=5;let REPLAY=null,lastDemo=null;
+function demoNew(...args){const s=SIM.newMatch(...args); // every real match starts here (local and online); replays and attract mode don't record
+  if(REPLAY){DEMO.on=false;return s}
+  Object.assign(DEMO,{on:true,args:JSON.parse(JSON.stringify(args)),inp:[],n:0,date:new Date().toISOString(),mode});return s}
+function demoRec(f,I){if(!DEMO.on||attract)return;DEMO.inp[f]=I.slice();if(f>=DEMO.n)DEMO.n=f+1}
+function demoRle(a){const out=[];let v=null,c=0;const put=()=>{if(c)out.push(v.toString(36)+(c>1?'*'+c.toString(36):''))};for(const x of a){if(x===v)c++;else{put();v=x;c=1}}put();return out.join(',')}
+function demoUnrle(str){const a=[];if(!str)return a;for(const part of str.split(',')){const[v,c]=part.split('*');const x=parseInt(v,36),k=c?parseInt(c,36):1;for(let j=0;j<k;j++)a.push(x)}return a}
+function demoIsCpu(i){return mode==='online'?!!(NET.cpu&&NET.cpu[i]):!!cpuOn[i]}
+function demoEnd(){if(!DEMO.on||!S)return;DEMO.on=false;const n=S.f.length,st=STAGES[S.stage]||{};
+  const per=[...Array(n)].map((_,p)=>{const a=new Array(DEMO.n);for(let f=0;f<DEMO.n;f++)a[f]=(DEMO.inp[f]&&DEMO.inp[f][p])||0;return demoRle(a)});
+  const d={format:'tabletop-showdown-replay',v:1,version:VERSION,build:BUILD,date:DEMO.date,mode:DEMO.mode,args:DEMO.args,
+    stage:{id:st.id,name:st.name},rules:S.rules||null,
+    players:S.f.map((f,i)=>({slot:i,fighter:CH[f.c].name,id:CH[f.c].id,name:slotName(i),cpu:demoIsCpu(i),diff:demoIsCpu(i)?(mode==='online'?'normal':cpuDiffs[i]||diff):null,team:S.team?S.team[i]:null})),
+    frames:DEMO.n,result:{winner:S.winner,winnerFighter:S.winner>=0?CH[S.f[S.winner].c].name:null,overAt:S.frame-S.pt,hp:S.f.map(f=>Math.round(f.hp)),wins:S.f.map(f=>f.wins||0),stats:S.stats||null},
+    inputs:per,inputBits:'L1 R2 Up4 Block8 Light16 Heavy32 S1:64 S2:128 Super256 Down512; one string per player, run-length "value*count" in base 36, one value per 60Hz frame'};
+  lastDemo=d;try{const list=demoList();list.unshift(d);while(list.length>DEMO_MAX)list.pop();
+    for(;;){try{localStorage.setItem(DEMO_KEY,JSON.stringify(list));break}catch(e){if(list.length<=1)break;list.pop()}}}catch(e){}}
+function demoList(){try{const a=JSON.parse(localStorage.getItem(DEMO_KEY)||'[]');return Array.isArray(a)?a:[]}catch(e){return[]}}
+function demoTitle(d){return d.players.map(p=>p.fighter).join(' vs ')}
+function demoFile(d){const t=(d.date||'').replace(/[-:]/g,'').replace('T','-').slice(0,13);return 'tts-replay-'+t+'-'+d.players.map(p=>p.id).join('-vs-')+'.json'}
+async function demoDownload(obj,name){const data=JSON.stringify(obj); // inside the Claude test-build viewer, files are saved through its downloads capability; elsewhere a normal download
+  if(window.claude&&typeof window.claude.use==='function'){try{const dl=await window.claude.use('downloads');if(dl){await dl.save({filename:name,data});return}}catch(e){if(e&&e.name!=='TypeError')return}}
+  const b=new Blob([data],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
+function demoWatch(d){ // play a replay: a fresh match from the recorded setup, stepped with the recorded inputs
+  if(!d||d.format!=='tabletop-showdown-replay'||!Array.isArray(d.args)||!Array.isArray(d.inputs)){alert('That file is not a TableTop Showdown replay.');return}
+  REPLAY={d,inp:d.inputs.map(demoUnrle),f:0};mode='replay';attract=false;
+  S=demoNew(...JSON.parse(JSON.stringify(d.args)));S.names=d.players.map(p=>p.name);cpuOn=d.players.map(p=>!!p.cpu);cpuMem=S.f.map(()=>({}));
+  paused=false;overShown=false;show(null);acc=0;last=performance.now()}
+function replayInputs(){const r=REPLAY,out=r.inp.map(a=>a[r.f]||0);r.f++;return out}
+function endReplay(){if(mode==='replay'){REPLAY=null;mode='solo';cpuOn=[false,true]}}
+function replayCheck(){ // after a replay ends: did it come out the same as the original?
+  if(mode!=='replay'||!REPLAY)return;const r=REPLAY.d.result||{};
+  if(r.winner!==S.winner||r.overAt!==S.frame-S.pt||String(r.hp)!==String(S.f.map(f=>Math.round(f.hp)))){const el=$('overSub');if(el)el.textContent='This replay drifted from the original match'+(REPLAY.d.version!==VERSION?' (it was recorded on v'+REPLAY.d.version+')':'')+', so it may not show what really happened.'}}
+function openDemos(){const L=demoList(),el=$('demoList');
+  el.innerHTML=L.length?'':'<p class="note">No replays yet. Finish a match and it shows up here.</p>';
+  L.forEach(d=>{const row=document.createElement('div');row.className='drow';const secs=Math.round((d.result&&d.result.overAt||d.frames)/60),when=new Date(d.date);
+    const win=d.result&&d.result.winnerFighter?d.result.winnerFighter+' won':'No winner',old=d.version!==VERSION?' · <span style="color:#ffb04a">v'+d.version+'</span>':'';
+    const tx=document.createElement('div');tx.className='dtxt';tx.innerHTML='<b></b><br><span></span>'+old;tx.querySelector('b').textContent=demoTitle(d);
+    tx.querySelector('span').textContent=(d.stage&&d.stage.name||'')+' · '+win+' · '+Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0')+' · '+when.toLocaleDateString()+' '+when.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+    const w=document.createElement('button');w.className='big';w.type='button';w.textContent='Watch';w.onclick=()=>demoWatch(d);
+    const s=document.createElement('button');s.className='big';s.type='button';s.textContent='Download';s.onclick=()=>demoDownload(d,demoFile(d));
+    row.append(tx,w,s);el.appendChild(row)});
+  $('demoAll').style.display=L.length>1?'':'none';show('sDemos')}
+$('setDemos').onclick=()=>openDemos();
+$('demoBack').onclick=()=>{show('sSettings');setUI()};
+$('demoAll').onclick=()=>{const L=demoList();if(L.length)demoDownload({format:'tabletop-showdown-replays',replays:L},'tts-replays-last-'+L.length+'.json')};
+$('demoOpen').onclick=()=>$('demoFile').click();
+$('demoFile').onchange=e=>{const f=e.target.files&&e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{e.target.value='';let d=null;try{d=JSON.parse(rd.result)}catch(x){}
+  if(d&&d.format==='tabletop-showdown-replays'&&Array.isArray(d.replays))d=d.replays[0];demoWatch(d)};rd.readAsText(f)};
+$('oDemo').onclick=()=>{if(lastDemo)demoDownload(lastDemo,demoFile(lastDemo))};
+function startMatch(){REPLAY=null;attract=false;seed=(Date.now()&0xffffff)|1;if(picks.length>2){S=demoNew(picks,seed,stagePick==='random'?Math.floor(Math.random()*STAGES.length):stagePick,matchRules||undefined);cpuMem=S.f.map(()=>({}));paused=false;show(null);acc=0;last=performance.now();return}S=demoNew(picks[0],picks[1],seed,stagePick==='random'?Math.floor(Math.random()*STAGES.length):stagePick,matchRules||undefined);cpuMem=[{},{}];paused=false;show(null);acc=0;last=performance.now()}
 function togglePause(){if(!S)return;if(mode==='online'){if(confirm('Leave the online match?')){netSend({t:'bye'});netReset();toAttract();show('sTitle')}return}paused=!paused;show(paused?'sPause':null)}
 $('bPause').onclick=togglePause;
 $('pResume').onclick=togglePause;
-$('pRestart').onclick=startMatch;
+$('pRestart').onclick=()=>{if(mode==='replay')demoWatch(REPLAY.d);else startMatch()};
 function toAttract(){attract=true;S=null;paused=false}
-$('pSelect').onclick=()=>{toAttract();openSelect()};
-$('pQuit').onclick=$('oQuit').onclick=()=>{if(mode==='online'){netSend({t:'bye'});netReset()}toAttract();show('sTitle')};
-$('oRematch').onclick=()=>{if(mode==='online'){if(NET.host){if(nextChanged()){hostNextMatch(true);return}NET.rematch.host=true;if(NET.me>=0)NET.rematch[NET.me]=true;hostRematchStatus();hostCheckRematch()}else if(!nextChanged()){netSend({t:'rematch'});$('overSub').textContent='Waiting for the others…'}return}startMatch()};
-$('oSelect').onclick=()=>{if(mode==='online'){if(NET.host)hostNextMatch(false);else netSend({t:'reselect'});return}toAttract();openSelect()};
+$('pSelect').onclick=()=>{if(mode==='replay'){endReplay();toAttract();openDemos();return}toAttract();openSelect()};
+$('pQuit').onclick=$('oQuit').onclick=()=>{if(mode==='online'){netSend({t:'bye'});netReset()}endReplay();toAttract();show('sTitle')};
+$('oRematch').onclick=()=>{if(mode==='replay'){demoWatch(REPLAY.d);return}if(mode==='online'){if(NET.host){if(nextChanged()){hostNextMatch(true);return}NET.rematch.host=true;if(NET.me>=0)NET.rematch[NET.me]=true;hostRematchStatus();hostCheckRematch()}else if(!nextChanged()){netSend({t:'rematch'});$('overSub').textContent='Waiting for the others…'}return}startMatch()};
+$('oSelect').onclick=()=>{if(mode==='replay'){endReplay();toAttract();openDemos();return}if(mode==='online'){if(NET.host)hostNextMatch(false);else netSend({t:'reselect'});return}toAttract();openSelect()};
 
 
 /* ---------- online play: PeerJS room codes + rollback netcode ----------
@@ -3748,7 +3879,7 @@ $('oSelect').onclick=()=>{if(mode==='online'){if(NET.host)hostNextMatch(false);e
    side's input is predicted (= their last known input) and, when the real one arrives and differs,
    the game rewinds to that frame and replays it. The simulation is deterministic, so both sides
    end up identical. */
-const VERSION='0.2.19'; // shown on the title screen; online players must match
+const VERSION='0.2.20'; // shown on the title screen; online players must match
 const BUILD='tts-'+VERSION+'-'+CH.length+'-'+STAGES.length;
 $('verTag').textContent='v'+VERSION;
 /* ---- nickname: asked once per device before the main menu, shown to the other players online (display only, never in the sim) ---- */
@@ -3974,7 +4105,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('#ovNext .nm');if
   const p=where==='p'?{id,i}:sel,q=where==='q'?{id,i}:sel;NET.next[p.i]=q.id;NET.nextQueue[q.i]=p.id;NET.swapSel=null;
   if(p.id==='cpu')NET.nextQueue.splice(q.i,1); // a CPU swapped out just goes away
   hostSendNext()});
-function updOverBtns(){if(mode!=='online'){$('oRematch').style.display='';$('oSelect').style.display='';$('oRematch').textContent='Rematch';$('oRematch').disabled=false;$('oQuit').textContent='Quit to title';const el=$('ovNext');if(el){el.innerHTML='';el.style.display='none'}return}const watcher=NET.me<0&&!NET.host,ch=nextChanged();
+function updOverBtns(){$('oDemo').style.display=lastDemo&&mode!=='replay'?'':'none';if(mode==='replay'){$('oRematch').style.display='';$('oSelect').style.display='';$('oRematch').textContent='Watch again';$('oRematch').disabled=false;$('oSelect').textContent='Replays';$('oQuit').textContent='Quit to title';const el=$('ovNext');if(el){el.innerHTML='';el.style.display='none'}return}$('oSelect').textContent='Character select';if(mode!=='online'){$('oRematch').style.display='';$('oSelect').style.display='';$('oRematch').textContent='Rematch';$('oRematch').disabled=false;$('oQuit').textContent='Quit to title';const el=$('ovNext');if(el){el.innerHTML='';el.style.display='none'}return}const watcher=NET.me<0&&!NET.host,ch=nextChanged();
   $('oRematch').style.display=watcher?'none':'';$('oSelect').style.display=watcher?'none':'';$('oQuit').textContent=watcher||mode==='online'?'Leave room':'Quit to title';
   if(NET.host){$('oRematch').textContent=ch?'Next match':'Rematch';$('oRematch').disabled=false}
   else if(!watcher){$('oRematch').textContent=ch?'Next match: the host starts it':'Rematch';$('oRematch').disabled=ch}}
@@ -4021,7 +4152,7 @@ function netMatchSetup(m){ // shared by players and watchers
 function netStartMatch(m){
   netMatchSetup(m);const n=NET.n;WATCH.on=false;
   RB.delay=m.delay||2;RB.maxAhead=8+(RB.delay-2)*2;
-  S=SIM.newMatch(picks,m.seed,m.stage,NET.rules||undefined);cpuMem=picks.map(()=>({}));
+  REPLAY=null;S=demoNew(picks,m.seed,m.stage,NET.rules||undefined);cpuMem=picks.map(()=>({}));
   const own=NET.host?[...(NET.me>=0?[NET.me]:[]),...picks.map((_,i)=>i).filter(i=>i!==NET.me&&NET.cpu[i])]:[NET.me];
   Object.assign(RB,{on:true,mid:m.seed,n,me:NET.me,own,frame:0,inp:picks.map(()=>({})),pred:picks.map(()=>({})),last:picks.map(()=>RB.delay-1),lastIn:picks.map(()=>0),adv:picks.map(()=>0),gf:picks.map(()=>0),hf:0,hadv:0,snaps:{},rollTo:null,sums:{},desync:false,stalls:0,rollbacks:0});
   for(let p=0;p<n;p++)for(let f=0;f<RB.delay;f++)RB.inp[p][f]=0}
@@ -4062,9 +4193,9 @@ function rbTick(){ // one 60Hz frame of online play; returns false when it has t
       const hist=[];for(let k=Math.max(0,tf-4);k<=tf;k++)hist.push(RB.inp[p][k]??0);netSend({t:'in',mid:RB.mid,p,f:tf,i:hist,...clk})}}
   else if(NET.host&&!RB.own.length&&RB.frame%3===0)netSend({t:'clk',mid:RB.mid,hf:RB.frame,advs:hostAdvs()}); // the host sits out with no CPUs: it still keeps everyone's clock
   if(RB.rollTo!==null&&RB.rollTo<RB.frame&&RB.snaps[RB.rollTo]){ // rewind and replay with the real inputs
-    RB.rollbacks++;S=deepClone(RB.snaps[RB.rollTo]);for(let f=RB.rollTo;f<RB.frame;f++){RB.snaps[f]=deepClone(S);SIM.step(S,rbInputs(f))}}
+    RB.rollbacks++;S=deepClone(RB.snaps[RB.rollTo]);for(let f=RB.rollTo;f<RB.frame;f++){RB.snaps[f]=deepClone(S);const I=rbInputs(f);demoRec(f,I);SIM.step(S,I)}}
   RB.rollTo=null;
-  RB.snaps[RB.frame]=deepClone(S);SIM.step(S,rbInputs(RB.frame));RB.frame++;
+  RB.snaps[RB.frame]=deepClone(S);{const I=rbInputs(RB.frame);demoRec(RB.frame,I);SIM.step(S,I)}RB.frame++;
   const old=RB.frame-RB.maxAhead-4;delete RB.snaps[old];for(let p=0;p<RB.n;p++){delete RB.pred[p][old];delete RB.inp[p][old-60]}
   const cf=RB.frame-RB.maxAhead-2; // old enough that every input is known: compare a checksum now and then
   if(cf>0&&cf%120===0&&lm>=cf&&RB.snaps[cf+1]){const h=stateHash(RB.snaps[cf+1]);RB.sums[cf]=h;netSend({t:'sum',mid:RB.mid,f:cf,h})}
@@ -4086,19 +4217,32 @@ $('nBack').onclick=()=>{netReset();show('sTitle');netStatus('')};
 
 /* ---- main loop: fixed 60 steps per second ---- */
 let acc=0,last=performance.now(),overShown=false;
+/* smooth motion on screens faster than 60 Hz: the sim always runs at 60 steps a second, so on a 120/144 Hz screen
+   some frames would show no movement and others a full step. Fighters and projectiles are drawn part-way between their
+   last two sim positions instead. Display only: positions are put back right after drawing, so the sim (and online sync) never sees it. */
+let IP=null;
+function ipSnap(){IP=S?{s:S,f:S.f.map(f=>[f.x,f.y]),p:new Map(S.proj.map(q=>[q,[q.x,q.y]]))}:null}
+function renderSmooth(){
+  if(!S||!IP||IP.s!==S||paused||S.freeze>0||S.phase==='over')return render();
+  const a=Math.max(0,Math.min(1,acc/(1000/FPS))),put=[];
+  const lerp=(o,p)=>{const dx=o.x-p[0],dy=o.y-p[1];if(Math.abs(dx)>40||Math.abs(dy)>40)return;put.push([o,o.x,o.y]);o.x=p[0]+dx*a;o.y=p[1]+dy*a}; // big jumps (teleports, respawns) aren't smoothed
+  S.f.forEach((f,i)=>{if(IP.f[i])lerp(f,IP.f[i])});
+  for(const q of S.proj){const p=IP.p.get(q);if(p)lerp(q,p)}
+  try{render()}finally{for(const[o,x,y]of put){o.x=x;o.y=y}}
+}
 function loop(now){
   requestAnimationFrame(loop);
   const dt=Math.min(100,now-last);last=now;
   if(S&&!paused){
     acc+=dt;
-    if(RB.on){let n=0;while(acc>=1000/FPS&&n<4){acc-=1000/FPS;n++;if(rbSkip())continue;if(!rbTick()){acc=0;break}sfx()}if(acc>1000)acc=0}
+    if(RB.on){let n=0;while(acc>=1000/FPS&&n<4){acc-=1000/FPS;n++;if(rbSkip())continue;ipSnap();if(!rbTick()){acc=0;break}sfx()}if(acc>1000)acc=0}
     else if(WATCH.on){let n=0;const back=watchBacklog(),cap=back>12?3:back>5?2:1;while(acc>=1000/FPS&&n<4){acc-=1000/FPS;n++;for(let k=0;k<cap;k++){if(!watchTick())break;sfx()}}if(acc>1000)acc=0} // watchers: catch up a little faster when they fall behind
-    else while(acc>=1000/FPS){acc-=1000/FPS;SIM.step(S,readInputs());sfx()}
+    else while(acc>=1000/FPS){acc-=1000/FPS;ipSnap();const I=REPLAY?replayInputs():readInputs();if(!REPLAY)demoRec(DEMO.n,I);SIM.step(S,I);sfx()}
     if(!attract&&S.phase==='over'&&S.pt>90&&!overShown){overShown=true;const w=S.f[S.winner],c=CH[w.c];
-      victoryStats(S);endText(S,w);show('sOver');updOverBtns();onlineOver()}
+      victoryStats(S);endText(S,w);demoEnd();show('sOver');updOverBtns();replayCheck();onlineOver()}
     if(S.phase!=='over')overShown=false;
   }
-  render();
+  renderSmooth();
   const sv=$('sViewer');if(sv&&sv.classList.contains('on'))drawViewer();
 }
 requestAnimationFrame(loop);

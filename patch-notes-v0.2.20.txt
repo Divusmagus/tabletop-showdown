@@ -1,0 +1,48 @@
+TABLETOP SHOWDOWN v0.2.20
+
+NEW: MATCH REPLAYS
+- Every finished match (vs CPU, local or online) is saved as a replay: the match setup plus every
+  button press, so it plays back exactly.
+- Your last 5 are kept on your device. Settings > Match replays lists them (fighters, stage, winner,
+  length, date) with Watch and Download buttons, plus Download all and Watch a replay file (open a
+  replay someone sent you).
+- The victory screen has Download replay for the match you just finished.
+- Watching a replay plays the match back in the game and ends on the victory screen, with Watch again
+  and Replays. Pause works as usual.
+- Replays only play back exactly on the version they were recorded on. Older ones are marked with
+  their version, and if one comes out differently the victory screen says so.
+
+THE GAME FEELS BETTER TO PLAY
+- Button presses are no longer lost. Before, an attack, special, super or jump pressed even a frame
+  before you could act (the end of an attack, hitstun, blockstun, or the freeze when a hit lands) was
+  thrown away. Now a press up to 0.1s early comes out the moment you can act.
+- Smoother motion on 120/144 Hz screens: fighters and projectiles no longer stutter between steps.
+
+SMARTER CPU
+- Punishes your whiffs: miss an attack and it comes in and hits you while you recover.
+- Respects Tenebrund's grab: stays out of grab range while it's ready and jumps away from a grab
+  instead of trying to block it.
+- Waits out close-range specials: if your Hex Blade, Frost Breath, Flurry and so on is ready, it hangs
+  just outside its reach for a moment, waiting for you to commit.
+- Won't swing into Squirm's specter or Feng's Divine Decree.
+- Jumps over statue David instead of walking into him.
+- Anti-airs: jump at it and it meets you with a heavy.
+- Jumps over low projectiles coming at it.
+- Stays out of enemy areas: stink cloud, smoke, flames, Feng's pillar, the Static pattern.
+- Plays like its role: rushdown presses harder, heavies block more, zoners back off harder,
+  Tenebrund goes for the grab.
+- Learns your habits: lean on one move and it blocks it more; jump in a lot and it anti-airs more;
+  shoot a lot and it jumps your shots more.
+- Easy CPUs use these tricks about 30% of the time, normal about 70%, hard always.
+- Heads-up: the CPU plays quite differently now, so CPU matchups have shifted a lot. A balance pass
+  against the new CPU is coming.
+
+BALANCE
+- Tenebrund: Cheese Grater winds up faster (12 -> 7 frames) and hits can no longer stop it (he still
+  takes the damage). Range unchanged; out of range it's still the dash.
+
+ART
+- Fighters keep the same body size through every animation. Some animations had been made at the
+  wrong scale, so fighters grew or shrank in the middle of moves. Fixed for Vegagath (the most
+  visible), Nettor, Dino, Soren, Squirm, Dask, Owen, Frica, Madog, Calder, Feng, Tenebrund, Heavy
+  Rail, Bof and Big Chief. Art only: no hitbox or timing changes.

@@ -237,6 +237,8 @@ kbd{font:600 12px Rubik,sans-serif;background:#000;border:1px solid var(--line);
 </div>
 
 <script>
+// settings saved under the old Party Brawl keys (pb-*) move to tts-* once, so nobody loses binds/volume/name
+try{for(const k of ['pixel','binds','audio','setup','name']){const o=localStorage.getItem('pb-'+k);if(o!==null){if(localStorage.getItem('tts-'+k)===null)localStorage.setItem('tts-'+k,o);localStorage.removeItem('pb-'+k)}}}catch(e){}
 {
 /* =====================================================================
    SIMULATION  (deterministic: everything lives in the state object,
@@ -336,7 +338,7 @@ function normals(o){ // standard light/heavy/air attacks, scaled per fighter
     ah:mv({n:'Air heavy',su:8,ac:5,re:12,dmg:70*nm,box:[-14,-34,66+r,42],kb:[6,-6],hs:22}),
   };
 }
-function proj(s,a,o){s.proj.push(Object.assign({src:a.mv,o:a.i,x:a.x+a.face*30,y:a.y-60,vx:0,vy:0,g:0,w:20,h:14,life:120,t:0,dmg:40,kb:[4,-1],hs:16,kind:'bullet'},o))}
+function proj(s,a,o){s.proj.push(Object.assign({src:a.mv,use:a.useN,o:a.i,x:a.x+a.face*30,y:a.y-60,vx:0,vy:0,g:0,w:20,h:14,life:120,t:0,dmg:40,kb:[4,-1],hs:16,kind:'bullet'},o))}
 function say(s,x,y,txt,col,size){s.fx.push({k:'text',x,y,txt,col:col||'#fff',size:size||28,life:70,t:0})}
 const multi=s=>s.f.length>2; // 3-4 fighters. With 2 fighters every rule below falls back to the exact 1v1 code path
 function sideOf(s,f){return s.team?s.team[f.i]:f.i} // 2v2: fighters on the same side can't hurt each other
@@ -354,6 +356,7 @@ const GUIDE_T=240,GUIDE_BONUS=1.2; // Guiding Bolt: the mark lasts 4s; his next 
 const DRAGON_CONE=[-2,0,1.4,2.6]; // dragon breath fan: vertical speed of each puff (from his mouth: up a little, straight, down, down to the ground)
 const DRAGON_HURT=[[-88,-118,128,118],[20,-182,56,72]],DRAGON_AIR_Y=-20; // Silver Dragon hurtboxes facing right [x,y,w,h] from his feet: body (haunches to chest, ground to shoulders) + neck/head; raised 20 in the air (hover frames sit higher). Tail and wing tips can't be hit
 const DRAGON_BOX={l:[20,-120,105,60],h:[20,-130,160,110],al:[0,-110,110,80],ah:[-20,-80,120,80]}; // Silver Dragon normals: claw / wing sweep / air claw / air tail, sized to the art
+const FLINCH={light:0.8,step:0.2,min:0.2}; // flinch chance: light attacks 80%, everything else 100%; each repeat of the same attack (a new use of the same move from the same fighter) drops it 20 points, never below 20%. Any different attack landing resets it. Supers, unblockables and launchers always flinch
 const DRAGON_NOFLINCH=30,DRAGON_NOFLINCH_P=0.25,DRAGON_JUMP=1.15,DRAGON_GLIDE=1.35; // Silver Dragon: hits under 30 (after his damage reduction) never flinch him, bigger ones 25% of the time (unblockables always do); jump 15% stronger; 35% faster in the air while gliding
 const FROST_FADE=12,SOREN_BREATH=13,DRAGON_T=480,DRAGON_TAKE=0.8,DRAGON_HIT=1.2,DRAGON_SPD=1.15,GLIDE_VY=1.8; // Soren: breath damage per puff, dragon form (6s): damage taken / dealt, speed; max fall speed while gliding
 const UNION_BREAK=150,PAX_MUL=1.2,SMOKE_LIFE=240,TOTEM_HEAL=5,TOTEM_DMG=12,DEER_DMG=34,DEER_CD=360,TRAIN_END=52,SMOKE_MISS=[0.5,0.25,0],SMOKE_CRIT=0.3,ACR_DMG=18,TRAIN_V=8.5,TRAIN_BASE=6,TRAIN_PER=0.95,TRAIN_WALL=30,STRIKE_HITS=5,STRIKE_DMG=40,HUG_SQUEEZE=22,HUG_THROW=55,DART_CD=360;
@@ -393,41 +396,47 @@ function chem(s,a,d,any){ // pick a chem: a ready one (or any one, for Overdose)
   CHEMS[q].fx(s,a,d);d.chemQ=q;d.chemEnd=s.frame+CHEM_SHOW[q];say(s,d.x,d.y-120,CHEMS[q].n,CHEMS[q].col,26)}
 /* ---------- the roster: one entry per fighter ---------- */
 const DINO={chMax:30,tap:{vx:18,dmg:50,kb:[4,-1]},full:{vx:24,dmg:105,kb:[9,-3]}, // Dino: Long Shot from a tap (quick arrow) to a full draw (30 frames)
-  fire:{dmg:40,w:110,h:46,life:180,every:15,tick:12},whistle:{dmg:30,hs:34,slow:120},rope:{vx:12,vy:-9,dmg:16,spd:20}, // trick arrows: fire patch 3s (12 Fire every 1/4s), whistle flinch through block, rope zip speed
+  fire:{dmg:40,w:110,h:46,life:180,every:15,tick:12},whistle:{dmg:30,hs:34,slow:120,r:80},rope:{vx:12,vy:-9,dmg:16,spd:20,aim:16,cone:[0.35,1.4],range:650}, // trick arrows: fire patch 3s (12 Fire every 1/4s), whistle flinch through block, rope zip speed
   su:{lock:92,fire:104,dmg:240,track:7},eagle:0.25,eagleDist:800}; // Called Shot: laser tracks until frame 92 (7 px/frame), fires at 104; Eagle Eye: +25% at 800 px flown
 const DINO_TRICKS=['fire','whistle','rope'];
 function dinoFire(s,a,x,y){s.zones=s.zones.filter(z=>!(z.k==='dfire'&&z.o===a.i&&Math.abs(z.x-x)<60));s.zones.push({k:'dfire',o:a.i,x,y,w:DINO.fire.w,h:DINO.fire.h,life:DINO.fire.life,tk:0,hc:{}})} // a fire arrow's flames
 const KUCK={toss:{vx:13,vy:-1.5,g:0.2,dmg:62,kb:[7,-5],hs:22},cd:360,pickR:40,pickAfter:30,statue:{w:48,h:84}, // Kuck: stuffed David is lobbed and stands where he lands as a statue (blocks enemies and their shots) until Kuck picks him up (cooldown reset) or the 6s cooldown runs out
   imp:{vx:7.5,dmg:64,kb:[8,-5],hs:20,life:130}, // Punt the Imp runs along the ground
-  watch:{t:360,every:60,r:190,dmg:35,max:6,per:0.05,last:360,spd:1.3,take:0.7}, // I'm Watching You: 6s see-through, a psychic pulse every 1s within 190 (35 dmg + a Watched stack); each stack +5% damage taken from Kuck, max 6, stacks last 6s
+  watch:{t:360,every:60,r:190,dmg:35,max:6,per:0.05,last:360,spd:1.3,take:0.7,out:0.3}, // I'm Watching You: 6s see-through, a psychic pulse every 1s within 190 (35 dmg + a Watched stack); each stack +5% damage taken from Kuck, max 6, stacks last 6s
   veng:{take:0.8,kb:0.7}}; // Vengeance: while statue David or the imp is out, 20% less damage and 30% less knockback
 function kuckVeng(s,k){return CH[k.c].id==='kuck'&&(s.zones.some(z=>z.o===k.i&&z.k==='kdavid'&&z.ground)||s.proj.some(p=>p.o===k.i&&p.kind==='imp'))} // David's face is out there watching
 function kuckHome(s,a){return!s.proj.some(p=>p.o===a.i&&p.kind==='david')&&!s.zones.some(z=>z.o===a.i&&z.k==='kdavid')} // is stuffed David with him (not thrown, not standing somewhere)?
 function kuckStatueBox(z){const S2=KUCK.statue;return[z.x-S2.w/2,z.y-S2.h,S2.w,S2.h]}
-const VEGA={glaive:{vx:15,dmg:70,kb:[8,-1],hs:42,life:56,cd:300}, // Vegagath: Glaive Throw flies straight, stuns and pins them back (never a wall splat), then it's back in his hand; 5s cooldown
-  surge:{l:0.3,h:0.15}, // Action Surge: chance a light/heavy instantly repeats (light more often: it does less)
+const VEGA={glaive:{vx:15,dmg:80,kb:[8,-1],hs:30,life:56,cd:300}, // Vegagath: Glaive Throw flies straight, stuns and pins them back (never a wall splat), then it's back in his hand; 5s cooldown
+  surge:{l:0.3,h:0.15},surgeKb:[15,-9], // a surged heavy (the free repeat) hits with big knockback and always flinches
+ // Action Surge: chance a light/heavy instantly repeats (light more often: it does less)
   wind:0.08,stone:{min:60,cut:0.4,cd:720}, // Dash + Second Wind heals 8% of max health; Stone's Endurance: a hit of 60+ does 40% less, then 12s to recharge
   heli:{hits:8,every:7,dmg:22,last:80,spd:5}}; // The Helicopter: 8 quick saw-blade hits while he advances, then a big last one
 function vegaHas(s,a){return!s.proj.some(p=>p.o===a.i&&p.kind==='glaive')} // glaive in hand (not flying)? Drawing only
-const SQ={blast:{vx:13,dmg:40,kb:[6,-2],hs:14,life:62,gap:8},spec:{t:300,dmg:20,shield:0.06},two:600,step:{r:170,dmg:180,kb:[12,-9]}}; // Squirm: Eldritch Blast (two bolts), the specter (5s: Dark damage back at melee attackers + grey shield 6% of max), Two Minds (Daevic blocks a hit from behind, every 10s), Thunder Step
-const NET={deflect:0.3,back:0.6,peggy:{w:185,h:105,spd:12,dmg:200,kb:[14,-12]}}; // Nettor: Deflect Missiles (30%, sent back at 60%), FAT PEGGY! drives across the whole stage
+const SQ={blast:{vx:13,dmg:44,kb:[6,-2],hs:14,life:62,gap:8},spec:{t:300,dmg:31.6,lo:30,hi:80,sLo:0.5,blk:0.5,shield:0.07,fall:0.15,min:0.5},two:600,step:{r:170,dmg:195,kb:[12,-9]}}; // Squirm: Eldritch Blast (two bolts), the specter (5s: Dark damage back at melee attackers + grey shield 6% of max), Two Minds (Daevic blocks a hit from behind, every 10s), Thunder Step
+const NETTOR={deflect:0.25,back:0.6,peggy:{w:185,h:105,spd:12,dmg:215,kb:[14,-12]}}; // Nettor: Deflect Missiles (30%, sent back at 60%), FAT PEGGY! drives across the whole stage
 function nettorThru(f){return f.st==='atk'&&f.mv==='s2'&&f.mf<22&&CH[f.c].id==='nettor'} // Stumble: lurches straight through people
 function squirmSafe(s,a){ // Thunder Step: the standing spot (floor or a fixed platform) furthest from every enemy
   const F=foes(s,a).filter(d=>d.st!=='ko'),sw=STAGE.swing?STAGE.swing.i:-1,cand=[];
   for(let x=WALL_L+40;x<=WALL_R-40;x+=20){const y=floorY(x);if(y<H-5)cand.push([x,y])}
   STAGE.plats.forEach((p,i)=>{if(i===sw||p.solid)return;for(let x=p.x+20;x<=p.x+p.w-20;x+=20)cand.push([x,platY(p,x)])});
   let best=[a.x,a.y],bs=-1;for(const[x,y]of cand){const d=F.length?Math.min(...F.map(f=>Math.hypot(f.x-x,(f.y-y)*1.5))):0;if(d>bs+0.01){bs=d;best=[x,y]}}return best}
+function dinoRopeAim(s,a){ // Rope arrow: the highest fixed platform inside a cone up and in front of him (20-80 degrees, 650 away), nearest point on it
+  const R=DINO.rope,ox=a.x+a.face*20,oy=a.y-74,sw=STAGE.swing?STAGE.swing.i:-1;let best=null;
+  STAGE.plats.forEach((p,i)=>{if(i===sw||p.solid)return;for(let x=p.x+16;x<=p.x+p.w-16;x+=12){const y=platY(p,x),dx=(x-ox)*a.face,dy=oy-y,ang=Math.atan2(dy,dx),d=Math.hypot(dx,dy);
+    if(dx<10||ang<R.cone[0]||ang>R.cone[1]||d>R.range)continue;if(!best||y<best.y-0.5||(Math.abs(y-best.y)<=0.5&&d<best.d))best={x,y,d}}});
+  return best}
 const CH=[
 {id:'frica',name:'Frica the Poor',player:'Jon',camp:"Storm King's Thunder",role:'Wildcard',types:{s1:'Dark',s2:'Fire',su:'Psychic'},
  passive:{n:'Life Drinker',d:'Hits with his blade (normals and Hex Blade) have a 5% chance (10% on a hexed target) to give him a grey shield of 5% max HP. Refills, never stacks'},
  col:'#6d3a9c',col2:'#2b1840',skin:'#e7b48f',w:44,h:92,hp:820,spd:4.3,jump:-15.5,weight:0.88,pow:1.28,
  blurb:'Hexblade with a devil pact. His demons are only mostly on his side.',
  moves:Object.assign(normals({reach:8}),{
-  s1:mv({n:'Hex Blade',d:'Lunging slash with a 65% chance to curse: they take 16% more damage (as Dark) for 5s',su:8,ac:7,re:16,dmg:66,box:[4,-78,64,40],kb:[5,-2],hs:20,mv:[[4,15,8]],cd:40,
+  s1:mv({n:'Hex Blade',d:'Lunging slash with a 65% chance to curse: they take 16% more damage (as Dark) for 5s',su:8,ac:7,re:16,dmg:66,box:[4,-78,64,40],kb:[5,-2],hs:20,mv:[[4,15,8]],cd:60,
     onHit:(s,a,d)=>{if(rngNext(s)<0.65){d.hex=300;say(s,d.x,d.y-110,'HEXED','#c47bff',22)}}}),
-  s2:mv({n:'Summon Greater Demon',d:'A demon that runs, jumps and chases the enemy for 6s, clawing up to 3 times. 30% chance it hunts Frica instead (less likely after it betrays him)',su:14,ac:1,re:16,dmg:0,box:[0,0,0,0],cd:360,
+  s2:mv({n:'Summon Greater Demon',d:'A demon that runs, jumps and chases the enemy for 6s, clawing up to 3 times. 25% chance it hunts Frica instead (less likely after it betrays him)',su:14,ac:1,re:16,dmg:0,box:[0,0,0,0],cd:420,
     tick:(s,a,f)=>{if(f===14){
-      const chance=[0.3,0.12,0][Math.min(2,a.demonStreak)],bad=rngNext(s)<chance; // bad-luck protection
+      const chance=[0.25,0.12,0][Math.min(2,a.demonStreak)],bad=rngNext(s)<chance; // bad-luck protection
       a.demonStreak=bad?a.demonStreak+1:0;
       s.zones=s.zones.filter(z=>!(z.k==='demon'&&z.o===a.i));
       s.zones.push({k:'demon',o:a.i,x:a.x+a.face*40,y:a.y,vx:0,vy:0,ground:a.ground,face:a.face,life:300,t:0,cd:28,hits:0,bad:0,betray:bad?45:0,drop:0,swipe:0});
@@ -649,13 +658,15 @@ const CH=[
       const k=(a.md.ch||0)/DINO.chMax,T=DINO.tap,F=DINO.full,L=(x,y)=>x+(y-x)*k;
       proj(s,a,{kind:'arrow',at:k>=1?'long':'n',eagle:1,x0:a.x+a.face*30,y:a.y-66,vx:a.face*L(T.vx,F.vx),w:26,h:8,life:90,dmg:L(T.dmg,F.dmg),kb:[L(T.kb[0],F.kb[0]),L(T.kb[1],F.kb[1])],hs:Math.round(L(16,24))});
       if(k>=1)say(s,a.x,a.y-120,'LONG SHOT!','#ffe08a',24)}}),
-  s2:mv({n:'Trick Arrow',d:'Fires the next trick arrow in his quiver, always in this order: Fire (a low lob; leaves flames burning on the ground for 3s), Whistle (a shrieking arrow that makes them flinch even through a block and slows them for 2s) and Rope (shot up at an angle; where it sticks in a platform or wall, he zips over to it). The icon over his head shows which one is next',su:10,ac:1,re:14,dmg:0,box:[0,0,0,0],cd:90,
+  s2:mv({n:'Trick Arrow',d:'Fires the next trick arrow in his quiver, always in this order: Fire (a low lob; leaves flames burning on the ground for 3s), Whistle (a shrieking arrow that makes them flinch even through a block; it and its shriek slow everyone near its path for 2s) and Rope (aims itself at the highest platform up and in front of him, or shoots up at an angle for walls; he zips over to wherever it sticks). The icon over his head shows which one is next',su:10,ac:1,re:14,dmg:0,box:[0,0,0,0],cd:90,
     tick:(s,a,f,m)=>{
       if(f===10){const q=a.trick||0;a.trick=(q+1)%3;a.md.q=q;const x0=a.x+a.face*30;
         if(q===0)proj(s,a,{kind:'arrow',at:'fire',eagle:1,x0,y:a.y-70,vx:a.face*13,vy:-1,g:0.14,w:24,h:10,life:120,dmg:DINO.fire.dmg,kb:[3,-2],hs:14,type:'Fire',
           onHit:(s,a,d)=>dinoFire(s,a,d.x,d.y)});
         else if(q===1){proj(s,a,{kind:'arrow',at:'whistle',eagle:1,x0,y:a.y-68,vx:a.face*15,w:24,h:10,life:70,dmg:DINO.whistle.dmg,kb:[2,0],hs:DINO.whistle.hs,unb:1,type:'Sonic',onHit:(s,a,d)=>{d.slow=Math.max(d.slow||0,DINO.whistle.slow);say(s,d.x,d.y-CH[d.c].h-34,'SLOWED!','#e8f0ff',20)}});say(s,a.x+a.face*40,a.y-110,'WHEEEE!','#e8f0ff',20)}
-        else proj(s,a,{kind:'arrow',at:'rope',rope:1,x0,y:a.y-74,vx:a.face*DINO.rope.vx,vy:DINO.rope.vy,w:20,h:10,life:60,dmg:DINO.rope.dmg,kb:[2,-1],hs:12});
+        else{const t=dinoRopeAim(s,a),ox=a.x+a.face*20,oy=a.y-74;let vx=a.face*DINO.rope.vx,vy=DINO.rope.vy; // aim at the highest platform in the cone; none = the old fixed angle (walls)
+          if(t){const d=Math.hypot(t.x-ox,t.y-oy);vx=(t.x-ox)/d*DINO.rope.aim;vy=(t.y-oy)/d*DINO.rope.aim;if(Math.abs(vx)<0.5)vx=a.face*0.5}
+          proj(s,a,{kind:'arrow',at:'rope',rope:1,x0,x:ox,y:oy,vx,vy,w:20,h:10,life:60,dmg:DINO.rope.dmg,kb:[2,-1],hs:12})}
         return}
       if(a.md.q!==2||f<11)return;
       const an=a.md.anc;
@@ -680,7 +691,7 @@ const CH=[
  })},
 {id:'kuck',name:'Kuck Hold',player:'Joe',camp:'Waterdeep: Dragon Heist',role:'Wildcard',types:{s2:'Fire',su:'Psychic'},
  passive:{n:'Vengeance',d:'While David\'s face is out there watching (statue David standing on the field, or the imp in its David disguise running around), Kuck takes 20% less damage and 30% less knockback'},
- col:'#2a2430',col2:'#8a1c24',skin:'#d9b08c',w:42,h:92,hp:1020,spd:4.3,jump:-15,weight:1.0,pow:1.26,
+ col:'#2a2430',col2:'#8a1c24',skin:'#d9b08c',w:42,h:92,hp:1020,spd:4.3,jump:-15,weight:1.0,pow:1.14,
  blurb:'Zhentarim boss with a fiend patron, half the gold, and the stuffed body of the gnome who robbed him. Watches through the eye holes.',
  moves:Object.assign(normals({reach:6}),{
   s1:mv({n:'Stuffed David',d:'Hurls stuffed David at them. He stands where he lands as a statue that blocks enemies and their shots. Walk over him to pick him up and reset the cooldown; otherwise he\'s gone when the 6s cooldown runs out',su:8,ac:1,re:14,dmg:0,box:[0,0,0,0],cd:KUCK.cd,
@@ -688,13 +699,13 @@ const CH=[
       const T=KUCK.toss;proj(s,a,{kind:'david',x:a.x+a.face*24,y:a.y-70,vx:a.face*T.vx,vy:T.vy,g:T.g,w:30,h:40,life:150,dmg:T.dmg,kb:T.kb,hs:T.hs});say(s,a.x,a.y-120,'GET HIM, DAVID!','#e8d0a8',22)}}),
   s2:mv({n:'Punt the Imp',d:'Drop-kicks his imp (badly disguised as David) along the ground. It scurries straight ahead, hopping down off ledges, and bursts into hellfire on the first enemy it reaches',su:10,ac:1,re:16,dmg:0,box:[0,0,0,0],cd:180,
     tick:(s,a,f)=>{if(f===10){const I=KUCK.imp;proj(s,a,{kind:'imp',x:a.x+a.face*30,y:a.y-22,vx:a.face*I.vx,vy:-4,g:0.5,walker:1,w:30,h:36,life:I.life,dmg:I.dmg,kb:I.kb,hs:I.hs,type:'Fire'});say(s,a.x+a.face*40,a.y-110,'OOF!','#ff6a5a',20)}}}),
-  su:mv({n:"I'm Watching You",d:'Fades from sight for 6s: only his glowing eyes show, he moves 30% faster and takes 30% less damage. Every second a psychic pulse hurts everyone near him and marks them as WATCHED. Each stack makes Kuck\'s hits on them do 5% more damage (up to 6 stacks); stacks last 6s',su:14,ac:1,re:16,dmg:0,box:[0,0,0,0],inv:[0,14],
+  su:mv({n:"I'm Watching You",d:'Fades from sight for 6s: only his glowing eyes show, he moves 30% faster and takes 30% less damage, but his other attacks do 70% less. Every second a psychic pulse hurts everyone near him and marks them as WATCHED. Each stack makes Kuck\'s hits on them do 5% more damage (up to 6 stacks); stacks last 6s',su:14,ac:1,re:16,dmg:0,box:[0,0,0,0],inv:[0,14],
     start:(s,a)=>say(s,a.x,a.y-130,"I'M WATCHING YOU...",'#e8e4ff',36),
     tick:(s,a,f)=>{if(f===14){a.watch=KUCK.watch.t+1;s.fx.push({k:'ring',x:a.x,y:a.y-50,life:22,t:0,col:'#c8b8ff'})}}}),
  })},
 {id:'vega',name:'Vegagath Hardheart',player:'Matt',camp:'Waterdeep: Dragon Heist',role:'Heavy',
- passive:{n:'Action Surge',d:'Fighter training: a light attack has a 30% chance, and a heavy a 15% chance, to instantly go again with no input'},
- col:'#6a4a2a',col2:'#3a3028',skin:'#9aa3a8',w:52,h:104,hp:1200,spd:4.0,jump:-14.5,weight:1.3,pow:1.2,
+ passive:{n:'Action Surge',d:'Fighter training: a light attack has a 30% chance, and a heavy a 15% chance, to instantly go again with no input. A surged heavy hits with big knockback'},
+ col:'#6a4a2a',col2:'#3a3028',skin:'#9aa3a8',w:52,h:104,hp:1120,spd:4.0,jump:-14.5,weight:1.3,pow:1.2,
  blurb:'Goliath fighter with a glaive. Pretty simple-minded. Once took something Alaric gave him, and the city has never forgotten it.',
  moves:Object.assign(normals({reach:24}),{
   s1:mv({n:'Glaive Throw',d:'Hurls his glaive straight ahead. It spears the first enemy it hits: a long stun as they\'re pinned and pushed back (never a wall splat). Then it\'s back in his hand. 5s cooldown',su:12,ac:1,re:16,dmg:0,box:[0,0,0,0],cd:VEGA.glaive.cd,
@@ -708,12 +719,12 @@ const CH=[
  })},
 {id:'squirm',name:'Squirm',player:'Paul',camp:'Princes of the Apocalypse',role:'Zoner',types:{s1:'Energy',s2:'Dark',su:'Sonic'},
  passive:{n:'Two Minds',d:'Daevic, the voice only Squirm can hear, watches his back: once every 10s a hit from behind is blocked for him ("BEHIND YOU, IDIOT!")'},
- col:'#3a2a4a',col2:'#6a4a8a',skin:'#e0b896',w:40,h:90,hp:980,spd:4.4,jump:-15,weight:0.95,pow:1.1,
+ col:'#3a2a4a',col2:'#6a4a8a',skin:'#e0b896',w:40,h:90,hp:1010,spd:4.5,jump:-15,weight:0.95,pow:1.14,
  blurb:'A hexblade who never uses the blade, just Eldritch Blast. Argues out loud with Daevic, a voice nobody else can hear.',
  moves:Object.assign(normals({reach:0,nmul:0.8}),{
   s1:mv({n:'Eldritch Blast',d:'Two quick bolts of force in a straight line, each pushing them back a little',su:10,ac:1,re:16,len:10+SQ.blast.gap+16,dmg:0,box:[0,0,0,0],cd:90,
     tick:(s,a,f)=>{if(f===10||f===10+SQ.blast.gap){const B=SQ.blast;proj(s,a,{kind:'eblast',x:a.x+a.face*28,y:a.y-62,vx:a.face*B.vx,w:26,h:14,life:B.life,dmg:B.dmg,kb:B.kb,hs:B.hs,type:'Energy'})}}}),
-  s2:mv({n:'Specter',d:'Summons a specter that circles him for 5s: anyone who hits him in melee takes Dark damage, and it gives him a small grey shield (6% of his max health). 7s cooldown',su:10,ac:1,re:14,dmg:0,box:[0,0,0,0],cd:420,
+  s2:mv({n:'Specter',d:'Summons a specter that circles him for 5s: anyone who hits him in melee takes Dark damage, and it gives him a small grey shield (7% of his max health). 7s cooldown',su:10,ac:1,re:14,dmg:0,box:[0,0,0,0],cd:420,
     tick:(s,a,f)=>{if(f===10){const P2=SQ.spec;a.specter=P2.t;a.temp=Math.max(a.temp||0,Math.round(a.maxHp*P2.shield));a.tempT=Math.max(a.tempT||0,P2.t);say(s,a.x,a.y-125,['NOT NOW, DAEVIC!','I KNOW, I KNOW!','STOP TALKING!'][(s.frame>>2)%3],'#b48cff',20);s.fx.push({k:'ring',x:a.x,y:a.y-50,life:18,t:0,col:'#b48cff',small:1})}}}),
   su:mv({n:'Thunder Step',d:'A thunderclap blasts everyone near him (unblockable, big knockback), and he teleports to the safest spot: the place on the ground or a fixed platform furthest from every enemy',su:12,ac:1,re:18,dmg:0,box:[0,0,0,0],inv:[0,30],
     start:(s,a)=>say(s,a.x,a.y-135,'THUNDER STEP!','#9fd0ff',38),
@@ -722,13 +733,13 @@ const CH=[
       const[x,y]=squirmSafe(s,a);a.x=x;a.y=y;a.vx=0;a.vy=0;a.ground=true;const n=nearFoe(s,a,a.x,a.y);if(n)a.face=n.x>=a.x?1:-1;s.fx.push({k:'sqboom',x,y:y-46,r:60,life:18,t:0})}}),
  })},
 {id:'nettor',name:'Nettor Hallos',player:'Dan',camp:'Descent into Avernus',role:'Rushdown',suAny:1,
- passive:{n:'Deflect Missiles',d:'Monk reflexes: a 30% chance to swat an incoming projectile back at whoever threw it, at 60% damage (not supers)'},
- col:'#c8742a',col2:'#8a3a1a',skin:'#d8a878',w:40,h:88,hp:900,spd:5.4,jump:-16,weight:0.9,pow:1.1,
+ passive:{n:'Deflect Missiles',d:'Monk reflexes: a 25% chance to swat an incoming projectile back at whoever threw it, at 60% damage (once per attack, so the rest of a volley gets through; not supers)'},
+ col:'#c8742a',col2:'#8a3a1a',skin:'#d8a878',w:40,h:88,hp:975,spd:5.55,jump:-16,weight:0.9,pow:1.17,
  blurb:'Way of the Drunken Master monk. Usually the one driving Fat Peggy, the party\'s infernal war machine.',
- moves:Object.assign(normals({reach:0}),{
+ moves:Object.assign(normals({reach:0,nmul:1.05}),{
   s1:mv({n:'Flurry of Blows',d:'A four-hit flurry, then he stumbles back out of reach',su:6,len:42,dmg:16,box:[8,-74,58,44],kb:[1,-1],hs:12,cd:180,
-    wins:[[6,9],[11,14],[16,19],[21,25]],dmgs:[16,16,16,30],kbs:[[1,-1],[1,-1],[1,-1],[7,-4]],mv:[[27,40,-8]]}),
-  s2:mv({n:'Stumble',d:'An erratic, lurching dash straight through people, untouchable for most of it, then he spins round and kicks',su:4,len:36,dmg:55,box:[8,-66,60,46],kb:[9,-4],hs:18,cd:240,inv:[4,20],
+    wins:[[6,9],[11,14],[16,19],[21,25]],dmgs:[18,18,18,34],kbs:[[1,-1],[1,-1],[1,-1],[7,-4]],mv:[[27,40,-8]]}),
+  s2:mv({n:'Stumble',d:'An erratic, lurching dash straight through people, untouchable for most of it, then a spinning kick that hits on both sides of him',su:4,len:36,dmg:60,box:[-60,-66,128,46],kb:[9,-4],hs:18,cd:240,inv:[4,20],
     wins:[[22,27]],mv:[[4,22,12]],start:(s,a)=>say(s,a.x,a.y-120,'HIC!','#ffd34d',20),tick:(s,a,f)=>{const n=nearFoe(s,a,a.x,a.y);if(!n)return;if(f===4)a.md.side=Math.sign(n.x-a.x)||a.face;if(f>4&&f<21&&Math.sign(n.x-a.x)!==a.md.side&&Math.abs(n.x-a.x)>26){a.mf=21;a.vx=0} // stops once he's lurched through them
       if(f===21)a.face=n.x>=a.x?1:-1}}), // then spins round for the kick
   su:mv({n:'FAT PEGGY!',d:'He jumps in the party\'s infernal war machine and drives it across the whole stage, running over everyone on the ground. Unblockable: jump it',su:10,ac:1,re:10,len:150,dmg:0,box:[0,0,0,0],inv:[0,150],
@@ -750,6 +761,7 @@ const MUSH={y:[-70,-46,-22],vy:[-0.45,0,0.45],w:34,h:28,sc:0.5,dmg:24,kb:[5,-1.5
 {const m=CH.find(c=>c.id==='kuck').moves;m.h.box=[8,-92,80,60];m.al.box=[0,-80,50,60];m.ah.box=[0,-72,80,56]} // Kuck's new art: heavy covers the big green burst (head to waist), air light is the swipe in front of his body, air heavy is the forward blast at chest height (reach unchanged)
 {const m=CH.find(c=>c.id==='dino').moves;m.l.box=[8,-66,52,30];m.ah.box=[-6,-60,66,50]} // Dino's new art, reach unchanged: the bow jab sits at chest-to-waist height, the air heavy covers the bow swung down in front of him
 {const m=CH.find(c=>c.id==='vega').moves;m.l.box=[8,-84,76,22];m.h.box=[8,-80,92,80];m.al.box=[8,-82,74,24];m.ah.box=[-6,-44,90,52]} // Vegagath's new art, reach unchanged: the glaive thrust is at shoulder height, the heavy chops from head height into the ground, the air light thrusts straight out, the air heavy swings down below him
+{const m=CH.find(c=>c.id==='nettor').moves;m.al.box=[6,-76,52,26]} // Nettor's new art: the air light is a punch at chest height (was low), reach unchanged
 const SALTY_HEAVY=[52,[14,-4]];{const sm=CH.find(c=>c.id==='salty').moves,h=sm.h;h.dmg=SALTY_HEAVY[0];h.kb=SALTY_HEAVY[1];h.kbs=null;h.box=[8,-100,60,76];sm.ah.box=[8,-80,66,48]} // boxes fitted to his sprite: the heavy is an overhead slam down in front (reaches 68), the air heavy swings the accordion forward at chest height (not a stomp) // Salty's accordion swing: a shove to make space, not a damage source
 const TEDD_NORMALS={l:30,h:66,ah:58,lkb:[2,0],hkb:[6,-4]};{const tm=CH.find(c=>c.id==='tedd').moves;tm.l.dmg=TEDD_NORMALS.l;tm.l.kb=TEDD_NORMALS.lkb;tm.h.dmg=TEDD_NORMALS.h;tm.h.kb=TEDD_NORMALS.hkb;tm.ah.dmg=TEDD_NORMALS.ah} // Tedd's long flaming blade: lighter hits now that Pain Train carries his damage
 const DASK_NORMALS={l:53,h:115};{const dm=CH.find(c=>c.id==='dask').moves;dm.l.dmg=DASK_NORMALS.l;dm.h.dmg=DASK_NORMALS.h} // Dask hits harder with plain swings now that Reckless Rage is slower
@@ -950,7 +962,7 @@ function deal(s,a,d,dmg,src,type){
   if(d.ghost)return 0; // ghost brawl: ghosts have no health
   if(d.brk>0)return 0; // on a union break: untouchable
   type=type||dmgType(a,src);const rs=CH[d.c].resist;
-  let core=dmg*(a&&a!==d&&a.dragon>0?DRAGON_HIT:1)*(d.dragon>0?DRAGON_TAKE:1)*(a&&a!==d&&a.hawk>0?HAWK_MUL:1)*(a&&a!==d&&a.psycho>0?PSYCHO_MUL:1)*(d.reckless>0?1.2:1)*(d.pax>0?1+(PAX_MUL-1)*(d.paxLv||1):1)*(d.medx>0?MEDX_TAKE:1)*(a&&a!==d&&a.muddle>0?0.75:1)*(d.watched>0&&a&&a!==d&&CH[a.c].id==='kuck'?1+KUCK.watch.per*d.watched:1)*(kuckVeng(s,d)?KUCK.veng.take:1)*(d.watch>0&&CH[d.c].id==='kuck'?KUCK.watch.take:1);
+  let core=dmg*(a&&a!==d&&a.dragon>0?DRAGON_HIT:1)*(d.dragon>0?DRAGON_TAKE:1)*(a&&a!==d&&a.hawk>0?HAWK_MUL:1)*(a&&a!==d&&a.psycho>0?PSYCHO_MUL:1)*(d.reckless>0?1.2:1)*(d.pax>0?1+(PAX_MUL-1)*(d.paxLv||1):1)*(d.medx>0?MEDX_TAKE:1)*(a&&a!==d&&a.muddle>0?0.75:1)*(d.watched>0&&a&&a!==d&&CH[a.c].id==='kuck'?1+KUCK.watch.per*d.watched:1)*(kuckVeng(s,d)?KUCK.veng.take:1)*(d.watch>0&&CH[d.c].id==='kuck'?KUCK.watch.take:1)*(a&&a!==d&&a.watch>0&&src!=='su'&&CH[a.c].id==='kuck'?KUCK.watch.out:1);
   const hexBonus=d.hex>0?core*0.16*(rs&&rs.Dark?1-rs.Dark:1):0; // the hex's extra damage is always Dark, whatever the hit was
   dmg=Math.round(core*(rs&&rs[type]?1-rs[type]:1)+hexBonus);
   if(d.temp>0&&dmg>0){const ab=Math.min(d.temp,dmg);d.temp-=ab;dmg-=ab;if(d.temp<=0)s.fx.push({k:'spark',x:d.x,y:d.y-60,col:'#c8c8d0',life:10,t:0})}
@@ -981,8 +993,9 @@ function hitF0(s,a,d,o){
   if(a&&a!==d&&a.hawk>0&&o.kb)o=Object.assign({},o,{kb:[o.kb[0]*HAWK_KB,o.kb[1]*HAWK_KB]}); // Big Chief in his hawk totem: hits knock back harder
   if(a&&a!==d&&CH[a.c].id==='owen'&&inSmoke(s,d,a.i)&&rngNext(s)<SMOKE_CRIT){o=Object.assign({},o,{dmg:o.dmg*2,kb:[o.kb[0]*1.25,o.kb[1]*1.25]});s.fx.push({k:'ocrit',x:d.x,y:d.y-50,life:20,t:0,col:'#ff5a3a'});say(s,d.x,d.y-135,'CRIT!','#ff5a3a',30)} // thermal scope
   const dir=o.dir||(d.x>=(a?a.x:d.x)?1:-1);
+  if(a&&a!==d&&o.src==='h'&&a.st==='atk'&&a.mv==='h'&&a.md&&a.md.surged&&CH[a.c].id==='vega'){o=Object.assign({},o,{kb:VEGA.surgeKb,launch:1});if(!a.md.sk){a.md.sk=1;say(s,a.x,a.y-150,'SURGE SMASH!','#ffb347',26)}} // Action Surge heavy: big knockback
   if(a&&a!==d&&!o.unb&&o.src!=='su'&&CH[d.c].id==='squirm'&&!(d.twoCd>0)&&d.face===dir&&d.st!=='ko'){d.twoCd=SQ.two;say(s,d.x,d.y-140,'BEHIND YOU, IDIOT!','#b48cff',20);s.fx.push({k:'spark',x:d.x-d.face*24,y:d.y-60,col:'#b48cff',life:12,t:0,big:true});return true} // Two Minds: Daevic blocks a hit from behind
-  if(o.melee&&a&&a!==d&&d.specter>0&&a.st!=='ko'&&CH[d.c].id==='squirm'){deal(s,d,a,SQ.spec.dmg*CH[d.c].pow,'s2','Dark');s.fx.push({k:'spark',x:a.x,y:a.y-60,col:'#7a5aa8',life:12,t:0})} // the specter lashes out at melee attackers
+  if(o.melee&&a&&a!==d&&d.specter>0&&a.st!=='ko'&&CH[d.c].id==='squirm'){const sk=a.i+':'+(o.use!==undefined?o.use:a.useN);if(d.spK===sk)d.spN=(d.spN||0)+1;else{d.spK=sk;d.spN=0}const P2=SQ.spec,sc=P2.sLo+(1-P2.sLo)*Math.min(1,Math.max(0,((o.dmg||0)-P2.lo)/(P2.hi-P2.lo)));const blk=(d.st==='block'||d.st==='bstun')&&!o.unb&&d.face===-dir;deal(s,d,a,P2.dmg*CH[d.c].pow*(blk?P2.blk:1)*sc*Math.max(P2.min,1-P2.fall*d.spN),'s2','Dark');s.fx.push({k:'spark',x:a.x,y:a.y-60,col:'#7a5aa8',life:12,t:0})} // the specter lashes out at melee attackers
   if(d.counter>0&&!o.unb&&a&&a!==d){ // Feng's Divine Decree
     d.counter=0;say(s,d.x,d.y-120,'DIVINE DECREE!','#ffd34d',32);s.fx.push({k:'ring',x:d.x,y:d.y-50,life:20,t:0,col:'#ffd34d'});
     d.mf=Math.max(d.mf,CH[d.c].moves.s2.len-14);d.inv=12;s.freeze=8;
@@ -1025,6 +1038,10 @@ function hitF0(s,a,d,o){
   if(d.st==='grabbed')return true;
   if(d.dragon>0&&!o.unb&&(dealt<DRAGON_NOFLINCH||rngNext(s)<DRAGON_NOFLINCH_P)){if(dealt>=DRAGON_NOFLINCH)say(s,d.x,d.y-150,'UNFAZED','#dfe9ff',20);return true} // Silver Dragon: takes the damage, shrugs off the flinch
   if(d.steady>0&&STEADY_MODE==='B'){say(s,d.x,d.y-100,'STEADY','#f2b134',18);return true} // after a union break (B): takes the damage, doesn't flinch
+  if(a&&a!==d&&o.src){const key=a.i+':'+o.src,use=o.use!==undefined?o.use:a.useN; // repeat-flinch: the same attack again flinches less often
+    if(d.flK===key){if(d.flU!==use){d.flR=(d.flR||0)+1;d.flU=use}}else{d.flK=key;d.flU=use;d.flR=0}
+    if(!o.unb&&!o.launch&&o.src!=='su'){const ch=Math.max(FLINCH.min,(o.src==='l'||o.src==='al'?FLINCH.light:1)-FLINCH.step*d.flR);
+      if(ch<1&&rngNext(s)>=ch){if(d.st!=='hit')say(s,d.x,d.y-CH[d.c].h-20,'NO FLINCH','#cfd6e0',16);return true}}}
   const w=CH[d.c].weight;
   d.st='hit';d.t=0;d.mv=null;d.hst=o.hs;d.counter=0;
   const km=(CH[d.c].kbMul||1)*(d.steady>0?0:1)*(kuckVeng(s,d)?KUCK.veng.kb:1);d.vx=dir*o.kb[0]/w*km;d.vy=o.kb[1]/w*km; // standing firm after a union break: no knockback
@@ -1045,6 +1062,7 @@ function ko(s,d){
 /* ---------- moves ---------- */
 function startMove(s,f,key){
   const m=CH[f.c].moves[key];
+  f.useN=(f.useN||0)+1; // each use of a move (repeat-flinch tracking)
   f.st='atk';f.mv=key;f.mf=0;f.t=0;f.hitMask=0;if(s.f.length>2)f.hms={};f.md={};f.armorHp=m.armorCap||ARMOR_CAP;
   if(key==='s1'||key==='s2')f.cd[key]=m.cd;
   if(s.stats&&s.phase==='fight'){const c=s.stats[f.i].casts||(s.stats[f.i].casts={});c[key]=(c[key]||0)+1}
@@ -1200,9 +1218,9 @@ function tickProj(s){
     const owner=s.f[p.o];
     for(const tgt of p.bad?[owner]:foes(s,owner)){
     if(p.life>0&&!p.noHit&&p.miss!==tgt.i&&hitsF([p.x-p.w/2,p.y-p.h/2,p.w,p.h],tgt)){
-      if(CH[tgt.c].id==='nettor'&&!p.ndr&&!p.bad&&p.src!=='su'&&p.kind!=='david'&&!p.walker&&tgt.st!=='ko'){p.ndr=1;if(rngNext(s)<NET.deflect){ // Deflect Missiles: swatted back at the thrower
-        p.o=tgt.i;p.vx=-p.vx;p.vy=Math.min(p.vy,0);p.dmg*=NET.back;p.x+=p.vx*2;p.x0=p.x;say(s,tgt.x,tgt.y-CH[tgt.c].h-30,'DEFLECTED!','#ffd34d',22);s.fx.push({k:'spark',x:p.x,y:p.y,col:'#ffd34d',life:10,t:0,big:true});break}}
-      if(hitF(s,p.bad?null:owner,tgt,{type:p.type,dmg:p.dmg*CH[owner.c].pow*(p.falloff?Math.max(0.4,1-p.t*Math.abs(p.vx)/600):1)*(p.eagle?1+Math.min(DINO.eagle,Math.abs(p.x-p.x0)/DINO.eagleDist*DINO.eagle):1),kb:p.mush&&p.gh>=2?MUSH.kb3:p.kb,hs:p.mush&&p.gh>=2?MUSH.hs3:p.hs,launch:p.launch,unb:p.unb,dir:p.vx>=0?1:-1,src:p.src,shieldMul:p.shieldMul||(p.kind==='bullet'?0.5:1)})){if(p.kind==='frost'){p.fadeA=Math.max(0,Math.min(1,1.6-1.6*p.t/(p.life+2)));p.fadeF=Math.min(5,Math.floor(p.t/p.life*7));p.noHit=1;p.life=p.fadeLen=FROST_FADE;p.vx*=0.3;p.vy*=0.3}else p.life=0; // frost puffs that land lose their hitbox and fade out instead of vanishing
+      if(CH[tgt.c].id==='nettor'&&!p.ndr&&!p.bad&&p.src!=='su'&&p.kind!=='david'&&!p.walker&&tgt.st!=='ko'){p.ndr=1;const nk=p.o+':'+p.src+':'+p.use;if(tgt.ndK!==nk&&rngNext(s)<NETTOR.deflect){tgt.ndK=nk; // Deflect Missiles: swatted back at the thrower
+        p.o=tgt.i;p.vx=-p.vx;p.vy=Math.min(p.vy,0);p.dmg*=NETTOR.back;p.x+=p.vx*2;p.x0=p.x;say(s,tgt.x,tgt.y-CH[tgt.c].h-30,'DEFLECTED!','#ffd34d',22);s.fx.push({k:'spark',x:p.x,y:p.y,col:'#ffd34d',life:10,t:0,big:true});break}}
+      if(hitF(s,p.bad?null:owner,tgt,{use:p.use,type:p.type,dmg:p.dmg*CH[owner.c].pow*(p.falloff?Math.max(0.4,1-p.t*Math.abs(p.vx)/600):1)*(p.eagle?1+Math.min(DINO.eagle,Math.abs(p.x-p.x0)/DINO.eagleDist*DINO.eagle):1),kb:p.mush&&p.gh>=2?MUSH.kb3:p.kb,hs:p.mush&&p.gh>=2?MUSH.hs3:p.hs,launch:p.launch,unb:p.unb,dir:p.vx>=0?1:-1,src:p.src,shieldMul:p.shieldMul||(p.kind==='bullet'?0.5:1)})){if(p.kind==='frost'){p.fadeA=Math.max(0,Math.min(1,1.6-1.6*p.t/(p.life+2)));p.fadeF=Math.min(5,Math.floor(p.t/p.life*7));p.noHit=1;p.life=p.fadeLen=FROST_FADE;p.vx*=0.3;p.vy*=0.3}else p.life=0; // frost puffs that land lose their hitbox and fade out instead of vanishing
         if(p.grp&&!p.mush)for(const q of s.proj)if(q.grp===p.grp)q.noHit=1;if(p.mush)for(const q of s.proj)if(q.grp===p.grp)q.gh++;if(p.kind==='deer')s.fx.push({k:'cdpoof',x:p.x,y:p.y+34+(p.n%2)*16,dir:Math.sign(p.vx)||1,red:p.n===0,life:24,t:0});if(p.kind==='shiplaser')s.fx.push({k:'olhit',x:p.x,y:p.y,life:16,t:0});if(p.kind==='plasma')s.fx.push({k:'hrplasma',x:p.x,y:p.y,life:18,t:0});
         if(p.onHit&&(tgt.st==='hit'||tgt.st==='down'||tgt.shrugT===s.frame||(p.pierce&&(tgt.st==='bstun'||tgt.st==='stun'))))p.onHit(s,owner,tgt,p)}
       else if(tgt.missed===s.frame)p.miss=tgt.i;
@@ -1220,6 +1238,7 @@ function tickProj(s){
       if(!an&&STAGE.ceil!==undefined&&p.y<STAGE.ceil+4)p.life=0;
       if(an){p.life=0;s.fx.push({k:'spark',x:an.x,y:an.y,col:'#c8a06a',life:12,t:0});if(ok)own.md.anc=an}}
     if(p.life>0&&p.src!=='su'&&p.kind!=='shiplaser')for(const z of s.zones)if(z.k==='kdavid'&&z.ground&&z.o!==p.o&&s.f[z.o]&&sideOf(s,s.f[z.o])!==sideOf(s,owner)&&ov([p.x-p.w/2,p.y-p.h/2,p.w,p.h],kuckStatueBox(z))){p.life=0;s.fx.push({k:'spark',x:p.x,y:p.y,col:'#e8d0a8',life:10,t:0});break} // statue David soaks enemy shots
+    if(p.at==='whistle'&&p.life>0)for(const d of foes(s,owner)){if(d.st==='ko'||(p.sm>>d.i)&1)continue;if(Math.hypot(d.x-p.x,(d.y-CH[d.c].h/2)-p.y)<DINO.whistle.r+CH[d.c].w/2){p.sm=(p.sm|0)|(1<<d.i);d.slow=Math.max(d.slow||0,DINO.whistle.slow);say(s,d.x,d.y-CH[d.c].h-34,'SLOWED!','#e8f0ff',20)}} // the shriek slows anyone it passes near
     if(p.kind==='david'){ // stuffed David: bounces off the side walls, stands where he lands
       if(p.life>0&&(p.x<WALL_L+12&&p.vx<0||p.x>WALL_R-12&&p.vx>0))p.vx=-p.vx*0.4;
       if(p.life>0&&p.vy>0){const bot=p.y+p.h/2;let gy=null;for(const pl of PLATS){const sy=platY(pl,p.x);if(bot>=sy&&bot-p.vy<=sy+1&&p.x>pl.x&&p.x<pl.x+pl.w){gy=sy;break}}
@@ -1245,7 +1264,7 @@ function tickProj(s){
       z.life--;z.tk++;
       for(const tgt of TG)if(hitsF([z.x-z.w/2,z.y-z.h,z.w,z.h],tgt)&&tgt.st!=='ko'&&!doorBetween(s,z.x,tgt.x)){tgt.slow=Math.max(tgt.slow,12);if(z.tk%30===0&&s.phase==='fight'){deal(s,owner,tgt,12,'s2');s.fx.push({k:'spark',x:tgt.x,y:tgt.y-70,col:'#9bd35a',life:10,t:0})}}
     }else if(z.k==='npeggy'){ // Nettor drives Fat Peggy across the whole stage
-      const P2=NET.peggy;z.t++;z.x+=z.dir*P2.spd;const gy=floorY(Math.max(WALL_L,Math.min(WALL_R,z.x)));
+      const P2=NETTOR.peggy;z.t++;z.x+=z.dir*P2.spd;const gy=floorY(Math.max(WALL_L,Math.min(WALL_R,z.x)));
       if(owner.st==='atk'&&owner.mv==='su'){owner.x=Math.max(WALL_L+20,Math.min(WALL_R-20,z.x));owner.y=gy<H-5?gy:FLOOR;owner.vx=0;owner.vy=0;owner.ground=true;owner.inv=Math.max(owner.inv,2);owner.mf=Math.min(owner.mf,20)}
       for(const d of foes(s,owner)){if(d.st==='ko'||(z.hm>>d.i)&1)continue;if(hitsF([z.x-P2.w/2,(gy<H-5?gy:FLOOR)-P2.h,P2.w,P2.h],d)){z.hm|=1<<d.i;hitF(s,owner,d,{dmg:P2.dmg*CH[owner.c].pow,kb:P2.kb,hs:30,unb:1,launch:1,src:'su',dir:z.dir});s.shake=Math.max(s.shake,8)}}
       if(z.dir>0?z.x>WALL_R+80:z.x<WALL_L-80){z.life=0;if(owner.st==='atk'&&owner.mv==='su'){owner.md.ride=0;owner.x=z.dir>0?WALL_R-40:WALL_L+40;owner.y=floorY(owner.x);owner.mf=CH[owner.c].moves.su.len-10;owner.inv=Math.max(owner.inv,20)}}
@@ -2620,7 +2639,7 @@ chief:{th:14,sh:14,T:26,neck:2,hr:12,ua:12,fa:12,aw:7,lw:8,foot:9,shX:2,shY:4,pa
 
 /* ---- pixel-art sprites: draw the puppet at 1 pixel per game unit, snap every pixel to the
    fighter's palette, then add a 1-pixel outline. Fighters with a 'pal' in RIG use this. ---- */
-let pixelArt=true;try{pixelArt=localStorage.getItem('pb-pixel')!=='off'}catch(e){}
+let pixelArt=true;try{pixelArt=localStorage.getItem('tts-pixel')!=='off'}catch(e){}
 const pxCanvas={},palCache={};let PXS=1.5; // art pixels per game unit (1 = chunky, 1.5 = finer detail)
 function hexRgb(h){const n=parseInt(h.slice(1),16);return[(n>>16)&255,(n>>8)&255,n&255]}
 function nearest(id,pal,r,g2,b){const key=id+':'+(r>>2)+','+(g2>>2)+','+(b>>2),hit=palCache[key];if(hit)return hit;
@@ -2637,9 +2656,9 @@ function pixelSprite(f,key){
 }
 /* ---- hand-made sprite sheets (8 columns x 14 rows of 256x272 cells, feet at 128,226, facing right).
    Rows: idle, walk, jump, light, heavy, air light, air heavy, special 1, special 2, super, hit, block, stunned, knocked down. ---- */
-const SHEETS={frica:{src:'frica_sheet.png',frames:[8,8,2,6,8,4,5,8,6,8,2,2,4,1,8],cell:[512,384,256,330]},madog:{src:'madog_sheet.png',frames:[7,8,2,7,8,4,5,8,6,8,2,2,4,1,5],cell:[512,384,256,330]},feng:{src:'feng_sheet.png',frames:[8,7,2,6,8,4,5,8,6,8,2,2,4,1,8],cell:[512,384,256,330]},dask:{src:'dask_sheet.png',frames:[8,8,2,6,8,4,5,8,8,8,2,2,4,1,8,0,7],cell:[512,384,256,330]},tenebrund:{src:'tenebrund_sheet.png',frames:[8,8,2,6,8,4,5,8,6,8,2,2,4,1,8]},salty:{src:'salty_sheet.png',frames:[8,8,2,6,8,4,5,8,6,8,2,2,4,1,8,8]},calder:{src:'calder_sheet.png',frames:[8,8,2,6,8,4,5,8,8,8,2,2,4,1,8],cell:[512,384,256,330]},heavyrail:{src:'heavyrail_sheet.png',frames:[4,7,2,6,8,4,5,8,8,8,2,2,4,1,8],cell:[512,384,256,330]},owen:{src:'owen_sheet.png',frames:[4,6,2,8,8,4,5,8,8,8,2,2,4,1,8],cell:[512,384,256,330]},tedd:{src:'tedd_sheet.png',frames:[8,8,2,6,8,4,5,8,6,8,2,2,4,1,8],cell:[512,384,256,330]},bof:{src:'bof_sheet.png',frames:[8,8,2,6,8,4,5,8,6,8,2,2,4,1,8],cell:[512,384,256,330]},chief:{src:'chief_sheet.png',frames:[8,8,2,6,8,4,5,8,6,8,2,2,4,1,8,8],breakRow:15},soren:{src:'soren_sheet.png',frames:[8,8,2,6,8,4,5,8,6,8,2,2,4,1,8]},vega:{src:'vega_sheet.png',frames:[8,6,2,6,8,4,5,8,8,8,2,2,4,1,6],cell:[512,384,256,330]},dino:{src:'dino_sheet.png',frames:[5,6,2,6,8,4,5,8,8,8,2,2,4,1,6],cell:[512,384,256,330]},kuck:{src:'kuck_sheet.png',frames:[5,6,2,7,8,5,7,8,8,8,2,2,4,1,6],cell:[512,384,256,330]}};
+const SHEETS={frica:{src:'frica_sheet.png',frames:[8,8,2,6,8,4,5,8,6,8,2,2,4,1,8],cell:[512,384,256,330]},madog:{src:'madog_sheet.png',frames:[7,8,2,7,8,4,5,8,6,8,2,2,4,1,5],cell:[512,384,256,330]},feng:{src:'feng_sheet.png',frames:[8,7,2,6,8,4,5,8,6,8,2,2,4,1,8],cell:[512,384,256,330]},dask:{src:'dask_sheet.png',frames:[8,8,2,6,8,4,5,8,8,8,2,2,4,1,8,0,7],cell:[512,384,256,330]},tenebrund:{src:'tenebrund_sheet.png',frames:[8,8,2,6,8,4,5,8,6,8,2,2,4,1,8]},salty:{src:'salty_sheet.png',frames:[8,8,2,6,8,4,5,8,6,8,2,2,4,1,8,8]},calder:{src:'calder_sheet.png',frames:[8,8,2,6,8,4,5,8,8,8,2,2,4,1,8],cell:[512,384,256,330]},heavyrail:{src:'heavyrail_sheet.png',frames:[4,7,2,6,8,4,5,8,8,8,2,2,4,1,8],cell:[512,384,256,330]},owen:{src:'owen_sheet.png',frames:[4,6,2,8,8,4,5,8,8,8,2,2,4,1,8],cell:[512,384,256,330]},tedd:{src:'tedd_sheet.png',frames:[8,8,2,6,8,4,5,8,6,8,2,2,4,1,8],cell:[512,384,256,330]},bof:{src:'bof_sheet.png',frames:[8,8,2,6,8,4,5,8,6,8,2,2,4,1,8],cell:[512,384,256,330]},chief:{src:'chief_sheet.png',frames:[8,8,2,6,8,4,5,8,6,8,2,2,4,1,8,8],breakRow:15},soren:{src:'soren_sheet.png',frames:[8,8,2,6,8,4,5,8,6,8,2,2,4,1,8]},nettor:{src:'nettor_sheet.png',frames:[5,8,2,6,8,4,5,8,8,8,2,2,4,1,6],cell:[512,384,256,330]},squirm:{src:'squirm_sheet.png',frames:[6,8,2,6,6,4,5,8,8,8,2,2,4,1,6],cell:[512,384,256,330]},vega:{src:'vega_sheet.png',frames:[8,6,2,6,8,4,5,8,8,8,2,2,4,1,6],cell:[512,384,256,330]},dino:{src:'dino_sheet.png',frames:[5,6,2,6,8,4,5,8,8,8,2,2,4,1,6],cell:[512,384,256,330]},kuck:{src:'kuck_sheet.png',frames:[5,6,2,7,8,5,7,8,8,8,2,2,4,1,6],cell:[512,384,256,330]}};
 const SHEET_ROW={l:3,h:4,al:5,ah:6,s1:7,s2:8,su:9,dact:8}
-const ART_HIT={salty:{l:[3,1],h:[4,2],ah:[2,2]},madog:{l:[3,3],h:[3,2],ah:[3,2]},dask:{l:[3,2],h:[5,2],ah:[3,2]},calder:{l:[3,2],h:[5,2],ah:[3,2]},owen:{l:[2,2],h:[5,2],ah:[3,2]},heavyrail:{l:[3,2],h:[5,2],ah:[3,2]},kuck:{l:[3,2],h:[4,2],ah:[3,2],s1:[5,1],s2:[4,1]},dino:{l:[2,2],h:[5,2],ah:[3,2],s1:[6,1],s2:[6,1]},vega:{l:[3,2],h:[4,2],ah:[2,2],s1:[4,1]}}; // per fighter and move: [first impact column, how many impact columns] in that move's sheet row. Wind-up frames play during startup, impact frames while the hitbox is live, the rest during recovery. Add an entry when a fighter gets new art;
+const ART_HIT={salty:{l:[3,1],h:[4,2],ah:[2,2]},madog:{l:[3,3],h:[3,2],ah:[3,2]},dask:{l:[3,2],h:[5,2],ah:[3,2]},calder:{l:[3,2],h:[5,2],ah:[3,2]},owen:{l:[2,2],h:[5,2],ah:[3,2]},heavyrail:{l:[3,2],h:[5,2],ah:[3,2]},kuck:{l:[3,2],h:[4,2],ah:[3,2],s1:[5,1],s2:[4,1]},dino:{l:[2,2],h:[5,2],ah:[3,2],s1:[6,1],s2:[6,1]},vega:{l:[3,2],h:[4,2],ah:[2,2],s1:[4,1]},nettor:{l:[2,2],h:[3,2],ah:[2,2]},squirm:{l:[2,2],h:[2,2],al:[2,2],ah:[3,2]}}; // per fighter and move: [first impact column, how many impact columns] in that move's sheet row. Wind-up frames play during startup, impact frames while the hitbox is live, the rest during recovery. Add an entry when a fighter gets new art;
 const FXS={kimp:{src:'kimp.png'},kimpb:{src:'kimp_boom.png'},avrider:{src:'av_rider.png'},avcrusher:{src:'av_crusher.png'},avpeggy:{src:'av_peggy.png'},demon:{src:'demon_sheet.png'},static:{src:'static_sheet.png'},madog:{src:'madog_fx.png'},fengsw:{src:'feng_sw.png'},fengpamph:{src:'feng_pamph.png'},fengpillar:{src:'feng_pillar.png'},vortex:{src:'erebus_vortex.png'},gfboulder:{src:'gf_boulder.png'},gfgiant:{src:'gf_giant.png'},unda:{src:'erebus_unda.png'},dask:{src:'dask_fx.png'},ten:{src:'tenebrund_fx.png'},sbul:{src:'salty_bullets.png'},swave:{src:'salty_wave.png'},shipdoor:{src:'ship_door.png'},bloatfly:{src:'tahoe_bloatfly.png'},cproj:{src:'calder_proj.png'},cchem:{src:'calder_chems.png'},hrfx:{src:'hr_fx.png'},hrp:{src:'hr_plasma.png'},oproj:{src:'owen_proj.png'},olaser:{src:'owen_laser.png'},osmoke:{src:'owen_smoke.png'},tfx:{src:'tedd_fx.png'},bfx:{src:'bof_fx.png'},cdeer:{src:'chief_deer.png'},celf:{src:'chief_elves.png'},cfx:{src:'chief_fx.png'},arrows:{src:'vogler_arrows.png'},sdragon:{src:'soren_dragon.png'},sfx:{src:'soren_fx.png'}};
 const SBC=84,SWC=230; // salty bullets (bullet 4, muzzle 4, impact 6) and Mush It wave (loop 8, fade 8)
 const TFC=204; // tenebrund_fx cell; rows: stink puff 6, loop 8, fade 6, grater sparks 6, belly flop 8, flies 6
@@ -2845,7 +2864,7 @@ function drawProj(p){
     seg(-L,0,4,0,2,'#8a6a42');poly([4,-3.5,12,0,4,3.5],p.at==='fire'?'#ff7a2a':'#b8bcc6',1);
     const fc={fire:'#ff7a2a',whistle:'#e8f0ff',rope:'#c8a06a'}[p.at]||'#e8e0c8';poly([-L,0,-L-6,-4,-L+4,-1],fc,1);poly([-L,0,-L-6,4,-L+4,1],fc,1);
     if(p.at==='fire'){const fl=Math.sin(p.t*0.9);g.globalAlpha=0.85;g.fillStyle='#ffd34d';g.beginPath();g.moveTo(12,0);g.quadraticCurveTo(4,-8-fl*2,-6,-2);g.quadraticCurveTo(2,2,12,0);g.fill();g.fillStyle='#ff5a1a';g.beginPath();g.moveTo(10,0);g.quadraticCurveTo(3,-5,-2,-1);g.fill();g.globalAlpha=1}
-    if(p.at==='whistle'){g.strokeStyle='#e8f0ff';g.lineWidth=1.5;for(let k=0;k<3;k++){const r=6+((p.t*1.5+k*6)%18);g.globalAlpha=1-r/24;g.beginPath();g.arc(-6,0,r,-0.9,0.9);g.stroke()}g.globalAlpha=1}}
+    if(p.at==='whistle'){g.save();g.globalAlpha=0.12+0.05*Math.sin(p.t*0.6);g.fillStyle='#e8f0ff';g.beginPath();g.arc(0,0,DINO.whistle.r,0,7);g.fill();g.restore();g.strokeStyle='#e8f0ff';g.lineWidth=1.5;for(let k=0;k<3;k++){const r=6+((p.t*1.5+k*6)%18);g.globalAlpha=1-r/24;g.beginPath();g.arc(-6,0,r,-0.9,0.9);g.stroke()}g.globalAlpha=1}}
   g.restore();
 }
 function drawTrickIcon(kind,x,y,r,alpha){ // Dino's next trick arrow: over his head and in his HUD slot
@@ -2858,7 +2877,7 @@ function drawTrickIcon(kind,x,y,r,alpha){ // Dino's next trick arrow: over his h
   else{g.strokeStyle='#c8a06a';g.lineWidth=2;g.beginPath();g.arc(-1,2,6,0,6.2);g.stroke();g.beginPath();g.arc(-1,2,3,0,6.2);g.stroke();seg(4,-2,8,-8,2,'#c8a06a');poly([6,-10,10,-10,9,-6],'#b8bcc6',0.5)}
   g.restore()}
 function drawZone(z){
-  if(z.k==='npeggy'){const P2=NET.peggy,gy=floorY(Math.max(WALL_L,Math.min(WALL_R,z.x))),y=gy<H-5?gy:FLOOR,A=MACHINES.types[2].art,im=fxOn(A.fx);g.save();g.translate(z.x,y);
+  if(z.k==='npeggy'){const P2=NETTOR.peggy,gy=floorY(Math.max(WALL_L,Math.min(WALL_R,z.x))),y=gy<H-5?gy:FLOOR,A=MACHINES.types[2].art,im=fxOn(A.fx);g.save();g.translate(z.x,y);
     if(im){g.scale(-z.dir,1);g.drawImage(im,(Math.floor(z.t/3)%A.n)*A.fw,0,A.fw,A.fh,-P2.w/2-A.gx0*A.k/2,-A.gy*A.k/2,A.fw/2,A.fh/2)}
     else{g.scale(z.dir,1);poly([-P2.w/2,-20,-P2.w/2+20,-P2.h,P2.w/2-30,-P2.h,P2.w/2,-40,P2.w/2,-20],'#3a1c16',2);g.fillStyle='#ff8a3d';g.fillRect(P2.w/2-40,-P2.h+14,22,14);[-60,0,60].forEach(cx=>circ(cx,-20,20,'#2a2a2a',2))}
     g.restore();return}
@@ -3211,11 +3230,11 @@ const DEF_BINDS={kb:[{L:['KeyA'],R:['KeyD'],U:['KeyW'],D:['KeyS'],B:['KeyQ'],LP:
   {L:['ArrowLeft'],R:['ArrowRight'],U:['ArrowUp'],D:['ArrowDown'],B:['KeyJ','Numpad0'],LP:['KeyK','Numpad1'],HP:['KeyL','Numpad2'],S1:['KeyI','Numpad4'],S2:['KeyO','Numpad5'],SU:['KeyP','Semicolon','Numpad3']}],
   pad:{U:[],B:[4,6],LP:[0],HP:[2],S1:[1],S2:[3],SU:[5,7]}}; // pad: Stick/D-pad up always jumps too
 let BINDS=JSON.parse(JSON.stringify(DEF_BINDS));
-try{const sv=JSON.parse(localStorage.getItem('pb-binds')||'null');if(sv&&sv.kb&&sv.pad){for(let p=0;p<2;p++)for(const[a]of ACTIONS)if(Array.isArray(sv.kb[p]&&sv.kb[p][a]))BINDS.kb[p][a]=sv.kb[p][a];for(const a in DEF_BINDS.pad)if(Array.isArray(sv.pad[a]))BINDS.pad[a]=sv.pad[a]}}catch(e){}
+try{const sv=JSON.parse(localStorage.getItem('tts-binds')||'null');if(sv&&sv.kb&&sv.pad){for(let p=0;p<2;p++)for(const[a]of ACTIONS)if(Array.isArray(sv.kb[p]&&sv.kb[p][a]))BINDS.kb[p][a]=sv.kb[p][a];for(const a in DEF_BINDS.pad)if(Array.isArray(sv.pad[a]))BINDS.pad[a]=sv.pad[a]}}catch(e){}
 const KEYMAP=[{},{}];
 function buildKeymap(){for(let p=0;p<2;p++){const m=KEYMAP[p];for(const k in m)delete m[k];for(const[a]of ACTIONS)for(const code of BINDS.kb[p][a]||[])m[code]=(m[code]||0)|K[a]}}
 buildKeymap();
-function saveBinds(){buildKeymap();try{localStorage.setItem('pb-binds',JSON.stringify(BINDS))}catch(e){}}
+function saveBinds(){buildKeymap();try{localStorage.setItem('tts-binds',JSON.stringify(BINDS))}catch(e){}}
 const typing=e=>{const t=e.target;return t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.isContentEditable)};
 addEventListener('keydown',e=>{
   if(bindCap&&bindCap.kind==='kb'){e.preventDefault();bindKey(e.code);return} // Controls screen: waiting for a key
@@ -3338,7 +3357,7 @@ let AC=null;
 /* ---- audio: original chiptune music made in code + synth sound effects. No samples, no copyrighted tunes. ---- */
 const FILE_GAIN=0.9;
 const AUD={vol:0.8,music:0.5,sfx:0.8,master:null,mus:null,fx:null,noiseBuf:null,theme:null,timer:null,next:0,step:0,song:null};
-try{const v=JSON.parse(localStorage.getItem('pb-audio')||'{}');if(v.music!==undefined)AUD.music=v.music;if(v.sfx!==undefined)AUD.sfx=v.sfx;if(v.vol!==undefined)AUD.vol=v.vol}catch(e){}
+try{const v=JSON.parse(localStorage.getItem('tts-audio')||'{}');if(v.music!==undefined)AUD.music=v.music;if(v.sfx!==undefined)AUD.sfx=v.sfx;if(v.vol!==undefined)AUD.vol=v.vol}catch(e){}
 function audInit(){if(AC)return;try{AC=new AudioContext()}catch(e){return}
   AUD.master=AC.createGain();AUD.master.gain.value=AUD.vol;AUD.master.connect(AC.destination);
   const comp=AC.createDynamicsCompressor();comp.connect(AUD.master);
@@ -3348,7 +3367,7 @@ function audInit(){if(AC)return;try{AC=new AudioContext()}catch(e){return}
   try{AUD.els=[0,1].map(()=>{const el=new Audio();el.preload='none';const g=AC.createGain();g.gain.value=0;AC.createMediaElementSource(el).connect(g);g.connect(AUD.file);el.addEventListener('ended',()=>{if(el.dataset.src===MUSIC.victory)AUD.jingleDone=true});return{el,g}});AUD.cur=0}catch(e){AUD.els=null}
   const n=AC.sampleRate,b=AC.createBuffer(1,n,n),d=b.getChannelData(0);let r=7;for(let i=0;i<n;i++){r=(r*1103515245+12345)&0x7fffffff;d[i]=r/0x3fffffff-1}AUD.noiseBuf=b;
   AUD.timer=setInterval(musicTick,25)}
-function audSave(){try{localStorage.setItem('pb-audio',JSON.stringify({vol:AUD.vol,music:AUD.music,sfx:AUD.sfx}))}catch(e){}
+function audSave(){try{localStorage.setItem('tts-audio',JSON.stringify({vol:AUD.vol,music:AUD.music,sfx:AUD.sfx}))}catch(e){}
   if(AUD.master)AUD.master.gain.value=AUD.vol;if(AUD.mus)AUD.mus.gain.value=AUD.music*0.32;if(AUD.fx)AUD.fx.gain.value=AUD.sfx*0.9;if(AUD.file)AUD.file.gain.value=AUD.music*FILE_GAIN;audUI()}
 let setFrom='sTitle';
 function setUI(){for(const[id,k]of[['vMaster','vol'],['vMusic','music'],['vSfx','sfx']]){const el=$(id);el.value=Math.round(AUD[k]*100);$(id+'N').textContent=el.value+'%'}}
@@ -3465,7 +3484,7 @@ const renderMusic=async(names,secs)=>{ // test hook: render themes offline to a 
   const w=(o,str)=>{for(let i=0;i<str.length;i++)v.setUint8(o+i,str.charCodeAt(i))};w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
   for(let i=0;i<n;i++)v.setInt16(44+i*2,Math.max(-1,Math.min(1,ch[i]))*32767,true);
   let bin='';const u=new Uint8Array(ab);for(let i=0;i<u.length;i+=8192)bin+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(bin)};
-setTimeout(()=>{if(window.PartyBrawl)window.PartyBrawl.renderMusic=renderMusic});
+setTimeout(()=>{if(window.TableTopShowdown)window.TableTopShowdown.renderMusic=renderMusic});
 /* ---- screens ---- */
 let shownAt=0;
 function show(id){shownAt=performance.now();document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id));
@@ -3523,7 +3542,7 @@ function portrait(cnv,ci){
 }
 function refreshPortraits(){document.querySelectorAll('canvas[data-por]').forEach(cn=>portrait(cn,+cn.dataset.por))}
 function swapCtx(ctx,fn){const keep=g;g=ctx;try{fn()}finally{g=keep}}
-window.PartyBrawl={peek:()=>S,music:()=>{const e=AUD.els&&AUD.els[AUD.cur];return{want:musicFor(),theme:AUD.theme,src:e?e.el.dataset.src:null,paused:e?e.el.paused:null,t:e?+e.el.currentTime.toFixed(2):null,chip:!!AUD.song}},audioOn:()=>audInit(),skipSong:()=>{const e=AUD.els&&AUD.els[AUD.cur];if(!e)return'no el';const d=e.el.duration;if(isFinite(d))e.el.currentTime=d-0.3;return d},demo:(a,b,st)=>{picks=[a,b];cpuOn=[true,true];if(st!==undefined)stagePick=st;startMatch()},drawProjFx:(ctx,p)=>swapCtx(ctx,()=>drawProj(p)),drawFxFx:(ctx,e)=>swapCtx(ctx,()=>drawFx(e)),drawZoneFx:(ctx,z,frame)=>{const keep=S;S={frame:frame};try{swapCtx(ctx,()=>drawZone(z))}finally{S=keep}},SIM,drawSprite:(ctx,f)=>swapCtx(ctx,()=>drawRig(f,poseOf(f))),drawPixel:(ctx,f)=>swapCtx(ctx,()=>drawBody(f,'ext'+(f.k||0)))};
+window.TableTopShowdown={peek:()=>S,music:()=>{const e=AUD.els&&AUD.els[AUD.cur];return{want:musicFor(),theme:AUD.theme,src:e?e.el.dataset.src:null,paused:e?e.el.paused:null,t:e?+e.el.currentTime.toFixed(2):null,chip:!!AUD.song}},audioOn:()=>audInit(),skipSong:()=>{const e=AUD.els&&AUD.els[AUD.cur];if(!e)return'no el';const d=e.el.duration;if(isFinite(d))e.el.currentTime=d-0.3;return d},demo:(a,b,st)=>{picks=[a,b];cpuOn=[true,true];if(st!==undefined)stagePick=st;startMatch()},drawProjFx:(ctx,p)=>swapCtx(ctx,()=>drawProj(p)),drawFxFx:(ctx,e)=>swapCtx(ctx,()=>drawFx(e)),drawZoneFx:(ctx,z,frame)=>{const keep=S;S={frame:frame};try{swapCtx(ctx,()=>drawZone(z))}finally{S=keep}},SIM,drawSprite:(ctx,f)=>swapCtx(ctx,()=>drawRig(f,poseOf(f))),drawPixel:(ctx,f)=>swapCtx(ctx,()=>drawBody(f,'ext'+(f.k||0)))};
 function statBars(c){
   const n=(v,lo,hi)=>Math.round(15+85*(v-lo)/(hi-lo));
   return `<div class="bars"><span>HP</span><div class="bar"><i style="width:${n(c.hp,800,1250)}%"></i></div><span>SPD</span><div class="bar"><i style="width:${n(c.spd,3,5.4)}%"></i></div><span>POW</span><div class="bar"><i style="width:${n(c.pow,0.85,1.22)}%"></i></div></div>`;
@@ -3581,9 +3600,9 @@ $('selInfo').addEventListener('click',e=>{const id=e.target.id;
   else if(id==='selBack'){if(mode==='online'){selView=null;netSend({t:'bye'});netReset();show('sOnline');netStatus('')}else if(pickStage>0){pickStage--;selView=picks[pickStage];selectPrompt();selInfo();selMark()}else{selView=null;openSetup('local')}}});
 /* ---- Match setup: one screen decides the kind of game (solo, couch versus, CPU battles, 3-4 player, teams) and the rules. Saved per device. ---- */
 const SETUP_DEF={n:2,cpu:[false,true,true,true],d:['normal','normal','normal','normal'],fill:'none',fd:'normal',rot:'loser',mode:'ffa',win:'bars',lives:3,timer:99,tset:false,hp:100,hazards:true,ko:'spectate'};
-let SETUP=JSON.parse(JSON.stringify(SETUP_DEF));try{const v=JSON.parse(localStorage.getItem('pb-setup')||'null');if(v)for(const k in SETUP_DEF)if(v[k]!==undefined)SETUP[k]=v[k]}catch(e){}
+let SETUP=JSON.parse(JSON.stringify(SETUP_DEF));try{const v=JSON.parse(localStorage.getItem('tts-setup')||'null');if(v)for(const k in SETUP_DEF)if(v[k]!==undefined)SETUP[k]=v[k]}catch(e){}
 let setupFor='local',matchRules=null,hostRules=null,hostSize=2,cpuDiffs=['normal','normal','normal','normal'];
-function setupSave(){try{localStorage.setItem('pb-setup',JSON.stringify(SETUP))}catch(e){}}
+function setupSave(){try{localStorage.setItem('tts-setup',JSON.stringify(SETUP))}catch(e){}}
 function setupRules(kind){const T=SETUP,n=T.n,r={timer:T.timer,win:T.win,lives:T.lives,hp:T.hp,hazards:T.hazards,ko:T.ko};if(n===4&&T.mode==='teams')r.team=[0,1,0,1];if(kind==='online'){r.fill=n>=3?T.fill:'none';r.cpuD=T.fd;r.rot=T.rot}return r}
 function rulesText(r){if(!r)return '';return[r.team?'2v2 teams':null,r.rot&&r.rot!=='off'?({loser:'loser sits out',winner:'winner sits out',both:'winner + loser sit out'})[r.rot]:null,r.win==='lives'?r.lives+(r.lives===1?' life':' lives'):'Health bars, best of 3',r.timer?r.timer+'s timer':'No timer',r.hp&&r.hp!==100?r.hp+'% health':null,r.hazards===false?'Hazards off':null,r.ko==='ghost'?'Ghost brawl':null].filter(Boolean).join(' · ')}
 function setupKind(){const T=SETUP,n=T.n,c=T.cpu.slice(0,n),h=c.filter(x=>!x).length;
@@ -3643,7 +3662,7 @@ function viewerUI(){
 }
 $('vChars').addEventListener('click',e=>{const b=e.target.closest('[data-vc]');if(b){vChar=+b.dataset.vc;vT=0;viewerUI()}});
 $('vPoses').addEventListener('click',e=>{const b=e.target.closest('[data-vp]');if(b){vPose=b.dataset.vp;vT=0;viewerUI()}});
-$('vPixel').onclick=()=>{pixelArt=!pixelArt;refreshPortraits();try{localStorage.setItem('pb-pixel',pixelArt?'on':'off')}catch(e){}viewerUI()};
+$('vPixel').onclick=()=>{pixelArt=!pixelArt;refreshPortraits();try{localStorage.setItem('tts-pixel',pixelArt?'on':'off')}catch(e){}viewerUI()};
 function drawViewer(){
   const vc=$('vcv'),x=vc.getContext('2d');vT++;
   x.setTransform(1,0,0,1,0,0);x.fillStyle='#0b0918';x.fillRect(0,0,vc.width,vc.height);
@@ -3729,18 +3748,18 @@ $('oSelect').onclick=()=>{if(mode==='online'){if(NET.host)hostNextMatch(false);e
    side's input is predicted (= their last known input) and, when the real one arrives and differs,
    the game rewinds to that frame and replays it. The simulation is deterministic, so both sides
    end up identical. */
-const VERSION='0.2.18.4'; // shown on the title screen; online players must match
-const BUILD='pb-'+VERSION+'-'+CH.length+'-'+STAGES.length;
+const VERSION='0.2.19'; // shown on the title screen; online players must match
+const BUILD='tts-'+VERSION+'-'+CH.length+'-'+STAGES.length;
 $('verTag').textContent='v'+VERSION;
 /* ---- nickname: asked once per device before the main menu, shown to the other players online (display only, never in the sim) ---- */
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function cleanName(t){return String(t||'').replace(/[\u0000-\u001f\u007f<>]/g,'').replace(/\s+/g,' ').trim().slice(0,16)}
-let MYNAME='';try{MYNAME=cleanName(localStorage.getItem('pb-name'))}catch(e){}
+let MYNAME='';try{MYNAME=cleanName(localStorage.getItem('tts-name'))}catch(e){}
 const nameOpen=()=>$('nameBox').classList.contains('on');
 function nameUI(){$('whoAmI').innerHTML=MYNAME?'Playing as <b style="color:#f2b134">'+esc(MYNAME)+'</b> · <a href="#" id="whoChange" style="color:#b9afd6">change</a>':'';const a=$('whoChange');if(a)a.onclick=e=>{e.preventDefault();askName()};$('setNameNow').textContent=MYNAME?'Now: '+MYNAME:''}
 function askName(){$('nameIn').value=MYNAME;$('nameErr').textContent='';$('nameBox').classList.add('on');setTimeout(()=>$('nameIn').focus(),30)}
 function saveName(){const v=cleanName($('nameIn').value);if(!v){$('nameErr').textContent='Type a nickname first.';$('nameIn').focus();return}
-  MYNAME=v;try{localStorage.setItem('pb-name',v)}catch(e){}$('nameBox').classList.remove('on');nameUI()}
+  MYNAME=v;try{localStorage.setItem('tts-name',v)}catch(e){}$('nameBox').classList.remove('on');nameUI()}
 $('nameOk').onclick=saveName;$('nameIn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();saveName()}});
 $('setName').onclick=askName;nameUI();if(!MYNAME)askName();
 (function checkForUpdate(){ // phones cache the page: if the copy on the server is newer, say so
@@ -3775,14 +3794,14 @@ const MAX_ROOM=8;
 function bcDelay(){return +((location.hash.match(/lag=(\d+)/)||[])[1]||0)}
 function bcPoster(ch){let tNext=0;return p=>{const lag=bcDelay();if(!lag){ch.postMessage(p);return}const now=performance.now();tNext=Math.max(tNext,now+lag*(0.8+Math.random()*0.4));setTimeout(()=>ch.postMessage(p),tNext-now)}} // fake latency that keeps messages in order
 function bcHost(code,onConn){ // tab-test transport (#bc in the URL): the host side of a room, one fake connection per guest tab
-  const ch=new BroadcastChannel('pb-'+code),conns={},posts={};
+  const ch=new BroadcastChannel('tts-'+code),conns={},posts={};
   const mk=id=>{const hs={},post=posts[id]=bcPoster(ch);return{open:true,send:m=>post({from:'h',to:id,m}),on:(ev,fn)=>{hs[ev]=fn},close:()=>{post({from:'h',to:id,m:{t:'bye'}});delete conns[id]},hs}};
   ch.onmessage=e=>{const p=e.data;if(p.to!=='h')return;
     if(p.m&&p.m.t==='knock'){if(conns[p.from])return;const c=conns[p.from]=mk(p.from);onConn(c);c.send({t:'knock'});c.hs.open&&c.hs.open();return}
     const c=conns[p.from];if(c&&c.hs.data)c.hs.data(p.m)};
   return{close:()=>{for(const id in conns)conns[id].close();setTimeout(()=>ch.close(),200)}}}
 function bcGuest(code){ // tab-test transport: a guest tab's connection to the host tab
-  const ch=new BroadcastChannel('pb-'+code),id='g'+Math.random().toString(36).slice(2,8),hs={},post=bcPoster(ch);let opened=false;
+  const ch=new BroadcastChannel('tts-'+code),id='g'+Math.random().toString(36).slice(2,8),hs={},post=bcPoster(ch);let opened=false;
   const c={open:true,send:m=>post({from:id,to:'h',m}),on:(ev,fn)=>{hs[ev]=fn},close:()=>{ch.close()}};
   ch.onmessage=e=>{const p=e.data;if(p.to!==id)return;if(p.m&&p.m.t==='knock'){if(!opened){opened=true;hs.open&&hs.open()}return}hs.data&&hs.data(p.m)};
   setTimeout(()=>post({from:id,to:'h',m:{t:'knock'}}),50);return c}
@@ -3823,7 +3842,7 @@ function netHost(){
   netReset();NET.host=true;NET.on=true;NET.rules=hostRules;NET.size=hostSize;NET.code=netCodeGen();NET.myId='h';NET.members=[{id:'h',name:MYNAME||'Host'}];hostLobbyLineup();
   if(location.hash.includes('bc')){NET.bc=bcHost(NET.code,hostAccept);netStatusLobby();return}
   netLoadPeer(()=>{
-    NET.peer=new Peer('partybrawl-'+NET.code,PEER_OPTS);netKeepAlive();
+    NET.peer=new Peer('tabletopshowdown-'+NET.code,PEER_OPTS);netKeepAlive();
     NET.peer.on('open',()=>netStatusLobby());
     NET.peer.on('connection',c=>hostAccept(c));
     NET.peer.on('error',e=>{if(e.type==='unavailable-id')netHost();else netStatus('Online error: '+e.type)});
@@ -3835,7 +3854,7 @@ function netJoin(){
   netLoadPeer(()=>{netStatus('Joining room '+code+'…');
     NET.peer=new Peer(PEER_OPTS);const myPeer=NET.peer;let found=false,failed=false;
     const noLink='Found the room, but your two devices could not link up. This usually happens on cellular data or work/school Wi-Fi. Try both on the same home Wi-Fi, or one of you on Wi-Fi and the other on a hotspot.';
-    NET.peer.on('open',()=>{const c=NET.peer.connect('partybrawl-'+code,{reliable:true});guestUse(c);
+    NET.peer.on('open',()=>{const c=NET.peer.connect('tabletopshowdown-'+code,{reliable:true});guestUse(c);
       const watch=setInterval(()=>{if(NET.peer!==myPeer||NET.on){clearInterval(watch);return}const pc=c.peerConnection,st=pc&&(pc.iceConnectionState||pc.connectionState);
         if(st&&st!=='new')found=true;if(st==='checking')netStatus('Room found. Linking up…');if(st==='failed'&&!failed){failed=true;netStatus(noLink)}},400);
       setTimeout(()=>{if(NET.peer===myPeer&&!NET.on&&!failed)netStatus(found?noLink:'No room found with code '+code+'. Check the code, and that the host still has the room screen open.')},15000)});
@@ -3863,7 +3882,7 @@ function hostRecv(g,m){g.lastMsg=performance.now();
     return}
   if(!g.ok)return;
   if(m.t==='in'){if(m.mid!==RB.mid||!RB.on||g.slot<0)return;rbRecvInput(m);netBroadcast(m,g)} // relay to everyone else (players and watchers)
-  else if(m.t==='sum'){if(m.mid!==RB.mid)return;const mine=RB.sums[m.f];if(mine!==undefined&&mine!==m.h&&!RB.desync){RB.desync=true;console.warn('Party Brawl: desync with P'+(g.slot+1)+' at frame',m.f)}}
+  else if(m.t==='sum'){if(m.mid!==RB.mid)return;const mine=RB.sums[m.f];if(mine!==undefined&&mine!==m.h&&!RB.desync){RB.desync=true;console.warn('TableTop Showdown: desync with P'+(g.slot+1)+' at frame',m.f)}}
   else if(m.t==='pick'){if(g.slot<0)return;NET.picks[g.slot]=m.ci;hostPicks()}
   else if(m.t==='svote'){if(g.slot<0)return;const i=stFromKey(m.k);if(i===-1)return;ST_NET.votes[g.slot]=i;if($('sStage').classList.contains('on')){stPromptUI();stInfoUI();stMark()}}
   else if(m.t==='rematch'){if(g.slot<0)return;NET.rematch[g.slot]=true;hostRematchStatus();hostCheckRematch()}
@@ -3966,7 +3985,7 @@ function guestRecv(m){NET.lastMsg=performance.now();
   if(m.t==='in'){if(WATCH.on)watchRecv(m);else rbRecvInput(m)}
   else if(m.t==='clk'){if(RB.on&&m.mid===RB.mid){RB.hf=m.hf;RB.hadv=(m.advs||[])[RB.me]||0}}
   else if(m.t==='sum'){if(WATCH.on){if(m.mid===WATCH.mid){WATCH.hsums[m.f]=m.h;watchCheck(m.f)}return}
-    if(m.mid!==RB.mid)return;const mine=RB.sums[m.f];if(mine!==undefined&&mine!==m.h&&!RB.desync){RB.desync=true;console.warn('Party Brawl: desync at frame',m.f)}}
+    if(m.mid!==RB.mid)return;const mine=RB.sums[m.f];if(mine!==undefined&&mine!==m.h&&!RB.desync){RB.desync=true;console.warn('TableTop Showdown: desync at frame',m.f)}}
   else if(m.t==='welcome'){NET.on=true;NET.myId=m.id;netStatus('Connected!')}
   else if(m.t==='hello'){if(m.v===BUILD)return;const theirs=m.ver?'v'+m.ver:'an older version';const msg=`Can't play: you're on v${VERSION}, the host is on ${theirs}. Both of you reload the page (close the tab and open the link again if it doesn't update), then try again.`;netReset();toAttract();show('sOnline');netStatus(msg)}
   else if(m.t==='full'){netReset();show('sOnline');netStatus('That room is full ('+MAX_ROOM+' people). Ask the host for a new room.')}
@@ -4021,7 +4040,7 @@ function watchRecv(m){if(m.mid!==WATCH.mid||!WATCH.inp[m.p])return;for(let k=0;k
 function watchReady(f){for(let p=0;p<WATCH.n;p++)if(WATCH.inp[p][f]===undefined)return false;return true}
 function watchTick(){if(!watchReady(WATCH.f))return false;const f=WATCH.f;SIM.step(S,WATCH.inp.map(x=>x[f]));for(let p=0;p<WATCH.n;p++)delete WATCH.inp[p][f-60];WATCH.f++;
   if(f%120===0){WATCH.sums[f]=stateHash(S);watchCheck(f)}return true}
-function watchCheck(f){const a=WATCH.sums[f],b=WATCH.hsums[f];if(a!==undefined&&b!==undefined&&a!==b&&!WATCH.desync){WATCH.desync=true;console.warn('Party Brawl: watcher desync at frame',f)}}
+function watchCheck(f){const a=WATCH.sums[f],b=WATCH.hsums[f];if(a!==undefined&&b!==undefined&&a!==b&&!WATCH.desync){WATCH.desync=true;console.warn('TableTop Showdown: watcher desync at frame',f)}}
 function watchBacklog(){let k=0;while(k<40&&watchReady(WATCH.f+k))k++;return k}
 
 /* ---- rollback for 2-4 inputs ---- */
@@ -4060,7 +4079,7 @@ setInterval(()=>{if(!NET.on)return;const now=performance.now();
   const quiet=NET.inMatch?4000:10000; // mid-match the game is frozen anyway: give up on a silent player after 4 s
   if(NET.host){netBroadcast({t:'ping',ts:now});for(const g of [...NET.guests])if(g.ok&&now-g.lastMsg>quiet)hostLost(g,'lost connection')}
   else{netSend({t:'ping',ts:now});if(NET.lastMsg&&now-NET.lastMsg>quiet)netDrop('Lost connection to the host.')}},1000);
-window.PartyBrawl.net=()=>({frame:WATCH.on?WATCH.f:RB.frame,on:RB.on,watching:WATCH.on,me:NET.me,n:RB.n,own:RB.own,desync:WATCH.on?WATCH.desync:RB.desync,rollbacks:RB.rollbacks,stalls:RB.stalls,sums:WATCH.on?WATCH.sums:RB.sums,code:NET.code,ping:NET.ping,names:NET.names,lineup:NET.lineup,queue:NET.queue,next:NET.next,nextQueue:NET.nextQueue,phase:S&&S.phase,hp:S&&S.f.map(f=>Math.round(f.hp)),hash:S&&stateHash(S)});
+window.TableTopShowdown.net=()=>({frame:WATCH.on?WATCH.f:RB.frame,on:RB.on,watching:WATCH.on,me:NET.me,n:RB.n,own:RB.own,desync:WATCH.on?WATCH.desync:RB.desync,rollbacks:RB.rollbacks,stalls:RB.stalls,sums:WATCH.on?WATCH.sums:RB.sums,code:NET.code,ping:NET.ping,names:NET.names,lineup:NET.lineup,queue:NET.queue,next:NET.next,nextQueue:NET.nextQueue,phase:S&&S.phase,hp:S&&S.f.map(f=>Math.round(f.hp)),hash:S&&stateHash(S)});
 audUI();
 $('nHost').onclick=()=>openSetup('online');$('nJoin').onclick=netJoin;$('nCode').addEventListener('keydown',e=>{if(e.key==='Enter')netJoin()});$('nCode').addEventListener('input',e=>{const v=e.target.value.toUpperCase().replace(/[^A-Z]/g,'').slice(0,4);if(v!==e.target.value)e.target.value=v});
 $('nBack').onclick=()=>{netReset();show('sTitle');netStatus('')};

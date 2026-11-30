@@ -1,0 +1,55 @@
+TABLETOP SHOWDOWN v0.2.19
+
+BIG CHANGE: NO MORE FLINCH-LOCKING
+- Light attacks now flinch 80% of the time instead of every hit.
+- Using the same attack again and again flinches less each time: each repeat drops the flinch chance
+  by 20 points, down to 20%. Lights go 80 / 60 / 40 / 20%, everything else 100 / 80 / 60 / 40 / 20%.
+  Any different attack landing resets it. Spammy specials count too.
+- One move counts once, so multi-hit moves (Flurry of Blows, The Helicopter, Mush It) don't weaken
+  themselves. Supers, grabs, unblockable hits and launchers always flinch. A hit that doesn't flinch
+  still does full damage; it just doesn't stun or knock back, and shows "NO FLINCH".
+- Mashing light into someone against a wall used to be an endless lock. Now it breaks after 3-4 hits.
+  Mixing up different attacks is how you keep pressure.
+
+NEW ART
+- Nettor Hallos: his first real sprites (replacing the drawn-in-code fighter): straight punch, high
+  spin kick, air punch and stomp, a flurry of punches for Flurry of Blows, a drunken lurch into a spin
+  kick for Stumble, plus walk, run, hit, block, stunned and knocked-down frames.
+- Squirm: his first real sprites, and the last fighter to get them: hex-charged palm thrust, green
+  crescent swipe, air kick and crescent slam, two palm thrusts for Eldritch Blast, a fist raised in a
+  smoke wreath for Specter, a glowing ground slam for Thunder Step, plus the movement frames.
+
+BUG FIXES
+- Nettor Hallos: FAT PEGGY! no longer crashes the game.
+
+BALANCE
+- Kuck Hold (nerf): while I'm Watching You is active, his other attacks do 70% less damage (the
+  pulses and WATCHED stacks are the point of the super now). Power slightly lower.
+- Frica (nerf): Hex Blade cooldown 0.67s -> 1s. Summon Greater Demon cooldown 6s -> 7s, and the
+  demon's chance to turn on him 30% -> 25%.
+- Vegagath Hardheart: health 1200 -> 1120. Glaive Throw's pin 0.7s -> 0.5s, its damage 70 -> 80.
+  NEW: when Action Surge repeats a heavy, the repeat is a SURGE SMASH! with big knockback that always
+  knocks them down.
+- Squirm (buff): more health, speed and power; Eldritch Blast 40 -> 44 per bolt; Specter shield
+  6% -> 7%; Thunder Step 180 -> 195.
+- Squirm's Specter reworked: the Dark damage it hits melee attackers with now depends on how hard they
+  hit him. 80+ damage hits get the full 36 back, hits of 30 or less get half (18), and anything
+  between slides (a 55 hit gets 27). Multi-hit moves get less back with each hit of the same attack
+  (down to half), and a blocked hit only gets half. Heavy hitters who land clean pay the most; jabs,
+  flurries and blocked hits pay less.
+- Nettor Hallos (buff): health 900 -> 975, faster, more power; lights, heavies and air attacks +5%;
+  Flurry of Blows 16/16/16/30 -> 18/18/18/34; Stumble kick 55 -> 60; FAT PEGGY! 200 -> 215.
+- Nettor Hallos: Deflect Missiles 30% -> 25%, and it can only deflect once per attack. Once he swats
+  one shot back, the rest of that volley (Frost Breath's puffs, Eldritch Blast's second bolt, and so
+  on) gets through.
+- Nettor Hallos: Stumble's spinning kick now hits on both sides of him, so lurching straight through
+  someone close still connects. His air light hits at chest height where the punch is.
+- Dino: the Whistle arrow's shriek now slows everyone near its flight path for 2s, not just whoever it
+  hits. The Rope arrow now aims itself at the highest platform up and in front of him (if there's none,
+  it shoots up at the old angle for walls), so it gets him onto higher platforms far more often.
+
+THE NAME
+- Finished renaming the game's insides to TableTop Showdown. Your saved settings (controls, volume,
+  nickname, rules, pixel mode) carry over automatically the first time you open this version.
+- Online rooms from this version can't be joined from older copies (that was already true, since
+  versions must match). If someone can't find your room, have them reload.

@@ -54,6 +54,7 @@ button[disabled]{opacity:.45;cursor:default}
   #sOver .vstats{grid-column:2;grid-row:1/3;font-size:12px;margin:0;min-width:0;width:100%}.vstats td{padding:2px 6px}
   #sOver .menu{grid-column:1;grid-row:2;flex-direction:column;gap:6px}#sOver .menu .big{max-width:none;flex:0 0 auto;padding:8px 12px;font-size:16px}
   .vside{width:80px}.vside canvas,.vside img{width:48px;height:64px}.vside b{font-size:11px}.vscore{font-size:22px}}
+.jbrow{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;text-align:left;background:rgba(255,255,255,.06);border-radius:12px;padding:8px 12px}.jbrow b{display:block}.jbrow small{display:block;opacity:.7;font-size:13px}.jbrow .pill{white-space:nowrap}.pill.jbOn{background:#f2b134;color:#1a1020}.jbhead{font-family:Bangers,Impact,sans-serif;font-size:22px;letter-spacing:.04em;text-align:left;margin:10px 0 0;opacity:.85}
 .vol{display:grid;grid-template-columns:1fr auto;gap:6px 10px;align-items:center;font-weight:600;text-align:left}.vol input{grid-column:1/3;width:100%;accent-color:#f2b134;height:28px}.vol span{opacity:.75;font-variant-numeric:tabular-nums}
 .pill.sel{border-color:var(--gold);background:#3a2d12}
 .setup{display:grid;grid-template-columns:max-content 1fr;gap:10px 16px;max-width:760px;margin:6px auto 14px;align-items:center}.setup .lbl{font:20px Bangers,Impact,sans-serif;letter-spacing:.03em;color:var(--gold);text-align:right}
@@ -137,6 +138,7 @@ kbd{font:600 12px Rubik,sans-serif;background:#000;border:1px solid var(--line);
       <button class="big" data-go="online" type="button">Online<small>Play a friend over the internet with a room code.</small></button>
       <button class="big" data-go="controls" type="button">Controls &amp; moves</button>
       <button class="big" data-go="settings" type="button">Settings<small>Volume for music and sound effects.</small></button>
+      <button class="big" data-go="jukebox" type="button">Jukebox<small>Play every song in the game and pick your menu music.</small></button>
       <button class="big" data-go="viewer" type="button">Sprite viewer<small>See every fighter's animations up close.</small></button>
     </div>
   </div></section>
@@ -209,6 +211,13 @@ kbd{font:600 12px Rubik,sans-serif;background:#000;border:1px solid var(--line);
       <p class="note">Saved on this device. Songs are levelled to roughly the same loudness, but tune these to taste.</p>
       <button class="big" id="setBack" type="button">Back</button>
     </div>
+  </div></section>
+  <section class="screen" id="sJukebox"><div class="wrap">
+    <h2>Jukebox</h2>
+    <p class="sub" id="jbNow"></p>
+    <p class="note">Play any song in the game. "Use as menu song" swaps the menu music for that song (saved on this device). Volume is in Settings.</p>
+    <div class="menu" id="jbList" style="max-width:680px"></div>
+    <div class="menu" style="max-width:680px"><button class="big" data-go="title" type="button">Back</button></div>
   </div></section>
   <section class="screen" id="sDemos"><div class="wrap">
     <h2>Match replays</h2>
@@ -387,7 +396,7 @@ const MUSIC={ // song files by slot; null = no song yet, so the code-made chiptu
     ship:'music/stage_traveller.mp3', // Starfire Extermination (Beyond the Nest / Traveller)
     tahoe:'music/stage_fallout.mp3', // Neon Under Nuclear Skies (Fallout)
     avernus:'music/stage_avernus.mp3'}, // Fat Peggy (Descent into Avernus)
-  themes:{frica:'music/theme_frica.mp3',madog:'music/theme_madog.mp3',soren:'music/theme_soren.mp3' /* Silver Flames */,feng:'music/theme_feng.mp3' /* Wicos Wills It */,salty:'music/theme_salty.mp3' /* Squeezebox Pirate */,dino:'music/theme_dino.mp3' /* Hero's Fight */,kuck:'music/theme_kuck.mp3' /* A Cuck's Gold */,tenebrund:'music/theme_tenebrund.mp3' /* Tenebrund's Got an Appetite */,}}; // character themes
+  themes:{frica:'music/theme_frica.mp3',madog:'music/theme_madog.mp3',soren:'music/theme_soren.mp3' /* Silver Flames */,feng:'music/theme_feng.mp3' /* Wicos Wills It */,salty:'music/theme_salty.mp3' /* Squeezebox Pirate */,dino:'music/theme_dino.mp3' /* Hero's Fight */,kuck:'music/theme_kuck.mp3' /* A Cuck's Gold */,tenebrund:'music/theme_tenebrund.mp3' /* Tenebrund's Got an Appetite */,calder:'music/theme_calder.mp3' /* A Better Breed of Tomorrow */,heavyrail:'music/theme_heavyrail.mp3' /* Weight of Steel */,dask:'music/theme_dask.mp3' /* Dask Returns */,owen:'music/theme_owen.mp3' /* No Rank Among the Stars */}}; // character themes
 const hasTheme=ci=>!!MUSIC.themes[CH[ci].id];
 const CRAFT_MIN=600,CRAFT_VAR=421,JET_T=360,MEDX_T=360,JET_SPD=1.25,MEDX_TAKE=0.75,STIM_HEAL=0.07,PSYCHO_T=360,PSYCHO_MUL=1.25; // Calder's Field Chemist: 10-17s between crafts, 6s effects
 const CHEM_SHOW=[240,50,300,60,300]; // how long each chem's icon floats over them (frames)
@@ -1070,8 +1079,8 @@ function hitF0(s,a,d,o){
   return true;
 }
 function ko(s,d){
-  if(s.phase==='fight'&&s.rules&&s.rules.win==='lives'&&d.lives>1){d.lives--;d.st='ko';d.t=0;d.mv=null;d.respawn=RESPAWN_T;say(s,d.x,d.y-150,d.lives===1?'LAST LIFE!':d.lives+' LIVES LEFT','#ffd34d',34);s.shake=Math.max(s.shake,10);s.fx.push({k:'ring',x:d.x,y:d.y-50,life:24,t:0,col:'#ffd34d'});return} // down for RESPAWN_T, then back in (step)
-  if(s.rules&&s.rules.win==='lives')d.lives=0;
+  if(s.phase==='fight'&&s.rules&&s.rules.win==='lives'&&d.lives>1){d.lives--;d.st='ko';d.t=0;d.mv=null;d.respawn=RESPAWN_T;say(s,d.x,d.y-150,d.lives===1?'LAST LIFE!':d.lives+' LIVES LEFT','#ffd34d',34);s.shake=Math.max(s.shake,10);s.fx.push({k:'ring',x:d.x,y:d.y-50,life:24,t:0,col:'#ffd34d'});livesMusic(s);return} // down for RESPAWN_T, then back in (step)
+  if(s.rules&&s.rules.win==='lives'){d.lives=0;livesMusic(s)}else if(d.i===s.musPick)s.musPick=-1; // their theme stops when they're knocked out
   d.st='ko';d.t=0;d.mv=null;if(s.rules||multi(s))d.koAt=s.frame; // (display/rotation: who went out first)
   if(s.phase==='fight'&&multi(s)){say(s,d.x,d.y-150,'K.O.!','#e0442f',44);const alive=s.f.filter(o=>(o.st!=='ko'||o.respawn>0)&&!o.ghost);
     if(new Set(alive.map(o=>sideOf(s,o))).size<=1){s.phase='ko';s.pt=0;s.roundWinner=alive.length?alive[0].i:-1;say(s,W/2,200,'K.O.!','#e0442f',96)}return}
@@ -1413,7 +1422,7 @@ function step(s,inputs){
   }else if(s.phase==='ko'){
     s.pt++;
     if(s.pt===150){
-      if(s.roundWinner>=0){if(multi(s)){const sd=sideOf(s,s.f[s.roundWinner]);for(const f of s.f)if(f!==s.f[s.roundWinner]&&sideOf(s,f)===sd)f.wins++}s.f[s.roundWinner].wins++;if(hasTheme(s.f[s.roundWinner].c))s.musPick=s.roundWinner} // round winner's theme
+      if(s.roundWinner>=0){if(multi(s)){const sd=sideOf(s,s.f[s.roundWinner]);for(const f of s.f)if(f!==s.f[s.roundWinner]&&sideOf(s,f)===sd)f.wins++}s.f[s.roundWinner].wins++;if(hasTheme(s.f[s.roundWinner].c))s.musPick=s.roundWinner;else if(s.musPick>=0&&sideOf(s,s.f[s.musPick])!==sideOf(s,s.f[s.roundWinner]))s.musPick=-1} // round winner's theme; a winner with no theme brings back the stage music if the theme playing was a loser's
       const w=s.f.find(f=>f.wins>=roundsToWin(s));
       if(w){s.phase='over';s.winner=w.i;s.pt=0}
       else{s.round++;resetRound(s)}
@@ -3552,12 +3561,37 @@ function musicTick(horizon){if(!AC||!AUD.song||AUD.music<=0)return;const th=THEM
     if(sb===4||sb===12)noise(0.12,0.22,'bandpass',1800,t,m,0.7); // snare
     if(sb%2===0)noise(0.03,0.06,'highpass',7000,t,m); // hat
     AUD.next+=dt;AUD.step++}}
+/* ---- Jukebox (display only): play any song; pick a song to replace the menu music (localStorage 'tts-menu-song') ---- */
+const JB_TITLES={'music/menu.mp3':'Shadow Protocol','music/victory.mp3':'Victory jingle','music/stage_booty.mp3':"The Booty Hunters' Plunder",'music/stage_brogade.mp3':'Ballad of the Brogade','music/stage_dicks.mp3':'D.I.C.K.S.: The Final Thrust','music/stage_traveller.mp3':'Starfire Extermination','music/stage_fallout.mp3':'Neon Under Nuclear Skies','music/stage_avernus.mp3':'Fat Peggy','music/stage_fuckden.mp3':'Da Fuck Den','music/theme_frica.mp3':'The Legend of Frica the Poor','music/theme_madog.mp3':"A Knight's Oath",
+  'music/theme_soren.mp3':'Silver Flames','music/theme_feng.mp3':'Wicos Wills It','music/theme_salty.mp3':'Squeezebox Pirate','music/theme_dino.mp3':"Hero's Fight",'music/theme_kuck.mp3':"A Cuck's Gold",'music/theme_tenebrund.mp3':"Tenebrund's Got an Appetite",'music/theme_calder.mp3':'A Better Breed of Tomorrow','music/theme_heavyrail.mp3':'Weight of Steel','music/theme_dask.mp3':'Dask Returns','music/theme_owen.mp3':'No Rank Among the Stars'}; // song names by file; a song missing here shows just whose it is
+const JB={play:null,menu:null};try{JB.menu=localStorage.getItem('tts-menu-song')||null}catch(e){}
+function menuSong(){return JB.menu&&musicFile(JB.menu)?JB.menu:'menu'}
+function jbTracks(){const L=[],byFile={};
+  if(MUSIC.menu)L.push({key:'menu',sec:'Menu',title:JB_TITLES[MUSIC.menu],who:'Main menu music'});
+  if(MUSIC.victory)L.push({key:'victory',sec:'Menu',title:JB_TITLES[MUSIC.victory],who:'Plays after a win when the winner has no theme',noMenu:1});
+  for(const st of STAGES){const f=MUSIC.stages[st.id];if(!f)continue;if(byFile[f]){byFile[f].stages.push(st.name);continue}
+    const t={key:st.id,sec:'Stages',title:JB_TITLES[f],stages:[st.name],camp:st.camp};byFile[f]=t;L.push(t)}
+  for(const t of L)if(t.stages)t.who=(t.stages.length>1?'Stages: ':'Stage: ')+t.stages.join(', ')+(t.camp?' ('+t.camp+')':'');
+  for(const c of CH){const f=MUSIC.themes[c.id];if(f)L.push({key:'th:'+c.id,sec:'Fighter themes',title:JB_TITLES[f],who:c.name+"'s theme"})}
+  return L}
+function jbUI(){JB.play=null;let h='',sec='';
+  for(const t of jbTracks()){if(t.sec!==sec){sec=t.sec;h+=`<div class="jbhead">${esc(sec)}</div>`}
+    h+=`<div class="jbrow" data-k="${esc(t.key)}"><div><b>${esc(t.title||t.who)}</b>${t.title?`<small>${esc(t.who)}</small>`:''}</div><button type="button" class="pill" data-jb="play" data-k="${esc(t.key)}"></button>${t.noMenu?'<span></span>':`<button type="button" class="pill" data-jb="menu" data-k="${esc(t.key)}"></button>`}</div>`}
+  $('jbList').innerHTML=h;jbRefresh()}
+function jbRefresh(){const cur=menuSong();
+  for(const b of document.querySelectorAll('#jbList [data-jb=play]'))b.textContent=JB.play===b.dataset.k?'Stop':'Play';
+  for(const b of document.querySelectorAll('#jbList [data-jb=menu]')){const on=cur===b.dataset.k;b.classList.toggle('jbOn',on);b.textContent=on?'Menu song ✓':'Use as menu song'}
+  const t=JB.play&&jbTracks().find(x=>x.key===JB.play);$('jbNow').textContent=t?'Now playing: '+(t.title?t.title+' — ':'')+t.who:'Pick a song to play.'}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-jb]');if(!b)return;audInit();const k=b.dataset.k;
+  if(b.dataset.jb==='play')JB.play=JB.play===k?null:k;
+  else{JB.menu=k==='menu'?null:k;try{if(JB.menu)localStorage.setItem('tts-menu-song',JB.menu);else localStorage.removeItem('tts-menu-song')}catch(e){}}
+  jbRefresh();if(AC)musicSet(musicFor())});
+function livesMusic(s){const lt=livesLeader(s);if(lt)s.musPick=hasTheme(lt.c)?lt.i:-1;else if(s.musPick>=0&&!(s.f[s.musPick].lives>0))s.musPick=-1} // Lives mode (sim, deterministic): a clear leader (more lives than everyone else) takes the music; a tie keeps whoever has it; a holder who's out loses it
 function livesLeader(s){let top=null,best=0,tie=false;for(const f of s.f){const l=f.ghost?0:(f.lives||0);if(l>best){best=l;top=f;tie=false}else if(l===best&&l>0)tie=true}return tie?null:top} // display only: the one fighter with strictly the most lives left, or null
-function musicFor(){if(!S||attract){const scr=document.querySelector('.screen.on');return scr?'menu':null}
-  if(S.phase==='over'){const wc=S.f[S.winner]&&CH[S.f[S.winner].c].id;return MUSIC.themes[wc]?'th:'+wc:AUD.jingleDone?'menu':'victory'} // winner's theme, else the jingle once, then the menu music
+function musicFor(){if(!S||attract){const scr=document.querySelector('.screen.on');if(!scr)return null;if(scr.id==='sJukebox'&&JB.play)return JB.play;return menuSong()}
+  if(S.phase==='over'){const wc=S.f[S.winner]&&CH[S.f[S.winner].c].id;return MUSIC.themes[wc]?'th:'+wc:AUD.jingleDone?menuSong():'victory'} // winner's theme, else the jingle once, then the menu music
   AUD.jingleDone=false;
   if(S.phase==='intro'&&S.rules&&S.rules.cd&&S.round===1)return null; // online countdown: quiet until START!
-  if(S.rules&&S.rules.win==='lives'){const lt=livesLeader(S);if(lt){const id=CH[lt.c].id;if(MUSIC.themes[id])return'th:'+id}return(STAGES[S.stage]||STAGES[0]).id} // Lives mode: the theme of whoever has more lives than everyone else; a tie at the top (or no theme) = stage music
   if(S.musPick>=0){const id=CH[S.f[S.musPick].c].id;if(MUSIC.themes[id])return'th:'+id}
   return(STAGES[S.stage]||STAGES[0]).id}
 setInterval(()=>{if(AC)musicSet(musicFor())},200);
@@ -3736,7 +3770,7 @@ $('setGo').onclick=()=>{
 document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;const go=b.dataset.go;
   if(go==='online'){show('sOnline');netStatus('');return}
   if(go==='settings'){const cur=document.querySelector('.screen.on');setFrom=cur?cur.id:'sTitle';show('sSettings');setUI();return}
-  if(go==='title')show('sTitle');else if(go==='controls'){bindCap=null;show('sControls');bindUI()}else if(go==='viewer'){show('sViewer');viewerUI()}
+  if(go==='title')show('sTitle');else if(go==='controls'){bindCap=null;show('sControls');bindUI()}else if(go==='viewer'){show('sViewer');viewerUI()}else if(go==='jukebox'){show('sJukebox');jbUI()}
   else if(go==='local')openSetup('local');});
 
 /* ---- sprite viewer ---- */
@@ -3891,7 +3925,7 @@ $('oSelect').onclick=()=>{if(mode==='replay'){endReplay();toAttract();openDemos(
    side's input is predicted (= their last known input) and, when the real one arrives and differs,
    the game rewinds to that frame and replays it. The simulation is deterministic, so both sides
    end up identical. */
-const VERSION='0.2.22'; // shown on the title screen; online players must match
+const VERSION='0.2.23'; // shown on the title screen; online players must match
 const BUILD='tts-'+VERSION+'-'+CH.length+'-'+STAGES.length;
 $('verTag').textContent='v'+VERSION;
 /* ---- nickname: asked once per device before the main menu, shown to the other players online (display only, never in the sim) ---- */

@@ -1,0 +1,27 @@
+TABLETOP SHOWDOWN - PATCH NOTES v0.2.23
+Released 2026-12-02
+
+NEW THEME SONGS
+- Four more fighters get their own theme song:
+  - Calder Grimm: "A Better Breed of Tomorrow"
+  - Heavy Rail: "Weight of Steel"
+  - Dask: "Dask Returns"
+  - Owen Hale: "No Rank Among the Stars"
+  Like the other themes, each cuts in when that fighter breaks an opponent's bar first or won the
+  last round, plays when they win, and plays in Lives mode while they're in the lead.
+
+JUKEBOX
+- New on the main menu: the Jukebox. Play any song in the game, with each song's name and whose
+  it is: the menu music, the victory jingle, every stage's song (with its stages and campaign) and
+  every fighter's theme.
+- "Use as menu song" swaps the menu music for any of them. It's saved on your device. Pick
+  Shadow Protocol again to go back to the normal menu music.
+
+SMARTER MUSIC SWITCHING
+- Health-bar matches: if the fighter whose theme is playing is knocked out and the fight goes on
+  (3-4 players), the stage music comes back.
+- Health-bar matches: if the fighter whose theme is playing loses a round to someone with no theme
+  song, the stage music comes back (it used to keep playing the loser's theme).
+- Lives mode: a theme no longer switches off just because its fighter drops into a tie for the most
+  lives. It only changes when someone else takes a clear lead (more lives than everyone else), or
+  when that fighter is out of lives. Fewer song swaps mid-match.

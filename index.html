@@ -3546,9 +3546,11 @@ function filePlay(src,loop=true){if(!AC)return;const els=AUD.els;if(!els)return;
 function fileStop(){if(!AUD.els||!AC)return;const cur=AUD.els[AUD.cur];if(cur.el.paused)return;const t=AC.currentTime,el=cur.el;cur.g.gain.cancelScheduledValues(t);cur.g.gain.setValueAtTime(cur.g.gain.value,t);cur.g.gain.linearRampToValueAtTime(0,t+0.6);
   el.dataset.src='';setTimeout(()=>{if(!el.dataset.src)el.pause()},700)}
 const SILENT='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=';
-function audUnlock(){if(!AUD.els)return;for(const{el}of AUD.els){if(el.dataset.unlocked)continue;el.dataset.unlocked=1;if(!el.dataset.src){el.src=SILENT;el.play().then(()=>{if(!el.dataset.src)el.pause()}).catch(()=>{})}}
+function audUnlock(){if(AC&&AC.state!=='running'&&AC.state!=='closed')AC.resume().catch(()=>{}); // phones start the context suspended (or 'interrupted' after a call/app switch): resume on every tap until it runs
+  if(!AUD.els)return;for(const{el}of AUD.els){if(el.dataset.unlocked||el.dataset.unlocking)continue;if(!el.dataset.src){el.dataset.unlocking=1;el.src=SILENT;el.play().then(()=>{el.dataset.unlocked=1;if(!el.dataset.src)el.pause()}).catch(()=>{}).finally(()=>{delete el.dataset.unlocking})}else el.dataset.unlocked=1} // only counts as unlocked once play() worked (a press that isn't a real tap fails)
   if(AUD.pending){const el=AUD.pending;AUD.pending=null;el.play().catch(()=>{})}}
-for(const ev of['pointerdown','keydown','touchend'])addEventListener(ev,()=>{audInit();audUnlock()},{passive:true}); // phones only allow audio to start from a tap
+for(const ev of['pointerdown','pointerup','touchend','click','keydown'])addEventListener(ev,()=>{audInit();audUnlock()},{passive:true}); // phones only allow audio to start from a finished tap (touchend/pointerup/click), not pointerdown
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&AC&&AC.state!=='running'&&AC.state!=='closed')AC.resume().catch(()=>{})}); // back from another app: try to wake the audio (the next tap does it if this can't)
 function musicTick(horizon){if(!AC||!AUD.song||AUD.music<=0)return;const th=THEMES[AUD.theme],dt=60/th.bpm/4;
   if(horizon===undefined&&AUD.next<AC.currentTime)AUD.next=AC.currentTime+0.05;
   const H=horizon??AC.currentTime+0.12;while(AUD.next<H){const st=AUD.step,bar=Math.floor(st/16)%4,sb=st%16,sec=Math.floor(st/64)%4,m=AUD.mus,t=AUD.next+(sb%2?th.swing*dt:0);
@@ -3925,7 +3927,7 @@ $('oSelect').onclick=()=>{if(mode==='replay'){endReplay();toAttract();openDemos(
    side's input is predicted (= their last known input) and, when the real one arrives and differs,
    the game rewinds to that frame and replays it. The simulation is deterministic, so both sides
    end up identical. */
-const VERSION='0.2.23'; // shown on the title screen; online players must match
+const VERSION='0.2.24'; // shown on the title screen; online players must match
 const BUILD='tts-'+VERSION+'-'+CH.length+'-'+STAGES.length;
 $('verTag').textContent='v'+VERSION;
 /* ---- nickname: asked once per device before the main menu, shown to the other players online (display only, never in the sim) ---- */

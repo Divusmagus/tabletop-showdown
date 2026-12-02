@@ -1,0 +1,10 @@
+TABLETOP SHOWDOWN - PATCH NOTES v0.2.24
+Released 2026-12-02
+
+FIXES
+- Music on phones and tablets: music and sound could stay completely silent on mobile. The game
+  tried to start its sound the moment your finger touched the screen, which phones don't allow,
+  and never tried again. Now any tap wakes the sound up, and coming back to the game from another
+  app wakes it too.
+- iPhone tip: Safari mutes web game audio while the ring/silent switch is on silent, even with the
+  volume up. Flip it to ring if you still hear nothing.

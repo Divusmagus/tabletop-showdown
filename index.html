@@ -37,6 +37,8 @@ button[disabled]{opacity:.45;cursor:default}
 .vict{display:flex;align-items:center;justify-content:center;gap:18px;margin-bottom:8px}.vside{display:flex;flex-direction:column;align-items:center;gap:2px;width:96px}
 .vside canvas,.vside img{width:72px;height:96px;display:block;border-radius:8px;background:radial-gradient(circle at 50% 30%,#3a3070,#120e26 75%);image-rendering:pixelated;object-fit:cover}.vside.lose{opacity:.45;filter:grayscale(.7)}.vside b{font-size:13px;text-align:center}.vmid{text-align:center}.vmid h2{margin:0}
 .vscore{font:32px Bangers,Impact,sans-serif;letter-spacing:2px;color:#f2b134}
+#toast{position:fixed;top:38%;left:50%;transform:translate(-50%,-50%) scale(.8);z-index:60;padding:14px 28px;border-radius:14px;background:rgba(13,10,28,.92);border:2px solid #f2b134;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}#toast.on{opacity:1;transform:translate(-50%,-50%) scale(1)}#toast b{display:block;font:34px Bangers,Impact,sans-serif;color:#f2b134;letter-spacing:.04em}#toast span{display:block;font:15px Rubik,sans-serif;color:#e8e4ff;margin-top:2px}
+#roomTag{position:fixed;top:6px;left:50%;transform:translateX(-50%);z-index:40;padding:3px 12px;border-radius:9px;background:rgba(13,10,28,.85);border:1px solid #5b4a9a;color:#cfc8ee;font:13px Rubik,sans-serif;pointer-events:none;white-space:nowrap}#roomTag b{color:#f2b134;letter-spacing:2px;font-size:15px}#roomTag span{color:#9aa0b8}
 #ovNext{max-width:780px;margin:4px auto 10px;text-align:center}#ovNext .vnh{font:20px Bangers,Impact,sans-serif;color:var(--gold);letter-spacing:.03em}#ovNext .nm{display:inline-flex;align-items:center;gap:4px;margin:3px;padding:4px 10px;border-radius:9px;border:2px solid #5b4a9a;background:#1d1638;color:#fff;font:14px Rubik,sans-serif;cursor:pointer}#ovNext .nm.sel{border-color:var(--gold);background:#3a2d12}#ovNext .nm.ro{cursor:default}
 #ovMulti{display:none}#sOver.multi .vside{display:none}#sOver.multi #ovMulti{display:flex;justify-content:center;gap:14px;flex-wrap:wrap;margin:2px 0 8px}
 .vcard{display:flex;flex-direction:column;align-items:center;gap:3px;width:104px;position:relative}.vcard canvas,.vcard img{width:72px;height:96px;display:block;border-radius:8px;background:radial-gradient(circle at 50% 30%,#3a3070,#120e26 75%);image-rendering:pixelated;object-fit:cover;border:2px solid transparent}
@@ -229,6 +231,8 @@ kbd{font:600 12px Rubik,sans-serif;background:#000;border:1px solid var(--line);
     </div>
   </div></section>
 
+  <div id="roomTag" style="display:none"></div>
+  <div id="toast"></div>
   <section class="screen" id="sOver"><div class="wrap">
     <div class="vict">
       <div class="vside"><span id="ovP0"></span><b id="ovN0"></b></div>
@@ -383,7 +387,7 @@ const MUSIC={ // song files by slot; null = no song yet, so the code-made chiptu
     ship:'music/stage_traveller.mp3', // Starfire Extermination (Beyond the Nest / Traveller)
     tahoe:'music/stage_fallout.mp3', // Neon Under Nuclear Skies (Fallout)
     avernus:'music/stage_avernus.mp3'}, // Fat Peggy (Descent into Avernus)
-  themes:{frica:'music/theme_frica.mp3',madog:'music/theme_madog.mp3',soren:'music/theme_soren.mp3' /* Silver Flames */,feng:'music/theme_feng.mp3' /* Wicos Wills It */,salty:'music/theme_salty.mp3' /* Squeezebox Pirate */,dino:'music/theme_dino.mp3' /* Hero's Fight */,kuck:'music/theme_kuck.mp3' /* A Cuck's Gold */,tenebrund:'music/theme_tenebrund.mp3' /* Tenebrund's Got an Appetite */}}; // character themes
+  themes:{frica:'music/theme_frica.mp3',madog:'music/theme_madog.mp3',soren:'music/theme_soren.mp3' /* Silver Flames */,feng:'music/theme_feng.mp3' /* Wicos Wills It */,salty:'music/theme_salty.mp3' /* Squeezebox Pirate */,dino:'music/theme_dino.mp3' /* Hero's Fight */,kuck:'music/theme_kuck.mp3' /* A Cuck's Gold */,tenebrund:'music/theme_tenebrund.mp3' /* Tenebrund's Got an Appetite */,}}; // character themes
 const hasTheme=ci=>!!MUSIC.themes[CH[ci].id];
 const CRAFT_MIN=600,CRAFT_VAR=421,JET_T=360,MEDX_T=360,JET_SPD=1.25,MEDX_TAKE=0.75,STIM_HEAL=0.07,PSYCHO_T=360,PSYCHO_MUL=1.25; // Calder's Field Chemist: 10-17s between crafts, 6s effects
 const CHEM_SHOW=[240,50,300,60,300]; // how long each chem's icon floats over them (frames)
@@ -461,10 +465,10 @@ const CH=[
  })},
 {id:'madog',name:'Madog',player:'Matt',camp:'Remnants of the Damned / Dragonlance',role:'Heavy',types:{s2:'Light'},
  passive:{n:'Doors Are a Suggestion',d:'Any hit he lands on a block has a 10% chance to shatter the shield outright, but the stun is much shorter than a normal shield break'},
- col:'#b8322a',col2:'#6b6f7d',skin:'#e2a98a',w:54,h:80,hp:1080,spd:3.6,jump:-14.5,weight:1.3,pow:1.12,
+ col:'#b8322a',col2:'#6b6f7d',skin:'#e2a98a',w:54,h:80,hp:1150,spd:3.6,jump:-14.5,weight:1.3,pow:1.12,
  blurb:'Dwarf Knight of Solamnia. Doors are a suggestion. So are trees.',
  moves:Object.assign(normals({reach:10}),{
-  s1:mv({n:'Burst Through',d:'Armored charge that smashes through attacks. The armor soaks up to 80 damage, then breaks',su:10,ac:26,re:26,dmg:95,box:[0,-78,56,74],kb:[11,-5],hs:24,armor:[6,36],mv:[[8,36,10.5]],cd:105,bounce:true,
+  s1:mv({n:'Burst Through',d:'Armored charge that smashes through attacks. The armor soaks up to 120 damage, then breaks',su:10,ac:26,re:26,dmg:95,box:[0,-78,56,74],kb:[11,-5],hs:24,armor:[6,36],armorCap:120,mv:[[8,36,10.5]],cd:105,bounce:true,
     tick:(s,a,f)=>{if(f>=8&&f<=36&&f%6===2)s.fx.push({k:'mdust',x:a.x-a.face*26,y:a.y,life:18,t:0,dir:a.face})},
     onHit:(s,a,d)=>s.fx.push({k:'mimpact',x:(a.x+d.x)/2+a.face*14,y:d.y-44,life:18,t:0,dir:a.face}),
     start:(s,a)=>say(s,a.x,a.y-115,'OH YEAH!','#ff3e6c',30)}),
@@ -513,7 +517,7 @@ const CH=[
  col:'#2d5f9e',col2:'#c98a3d',skin:'#e8b892',w:44,h:90,hp:1030,spd:4.3,jump:-15.5,weight:0.95,pow:1.05,
  blurb:'Heartbroken pirate bard. His monkey Bubbles carries two pistols.',
  moves:Object.assign(normals({reach:2,light:1.08}),{
-  s1:mv({n:"Bubbles' Pistols",d:'Bubbles fires two quick shots, then needs a long reload. Bullets do half damage to shields',su:10,ac:1,re:16,len:28,dmg:0,box:[0,0,0,0],cd:80,
+  s1:mv({n:"Bubbles' Pistols",d:'Bubbles fires two quick shots, then needs a long reload. Bullets do half damage to shields',su:10,ac:1,re:16,len:28,dmg:0,box:[0,0,0,0],cd:110,
     tick:(s,a,f)=>{if(f===10||f===16)proj(s,a,{kind:'bullet',y:a.y-(f===10?78:66),vx:a.face*14,w:14,h:8,life:80,dmg:52,kb:[3,0],hs:14})}}),
   s2:mv({n:'Mush It',d:'He belts out the only song he knows on his accordion: a big sound wave that shoves them away. Hits hardest up close and fades with distance',su:14,ac:1,re:16,dmg:0,box:[0,0,0,0],cd:140,
     tick:(s,a,f)=>{if(f===14){const grp=s.frame*2+a.i+1;MUSH.vy.forEach((vy,k)=>proj(s,a,{kind:'wave',sc:MUSH.sc,falloff:1,grp,mush:1,gh:0,y:a.y+MUSH.y[k],vx:a.face*5,vy,w:MUSH.w,h:MUSH.h,life:150,dmg:MUSH.dmg,kb:MUSH.kb,hs:16}));say(s,a.x,a.y-125,'♪ MUSH IT! ♪','#8fc8ff',34)}}}), // three small waves in a tight cone
@@ -761,7 +765,7 @@ const CH=[
     tick:(s,a,f)=>{if(f===10){const dir=a.face;a.md.ride=1;s.zones.push({k:'npeggy',o:a.i,dir,x:dir>0?WALL_L-60:WALL_R+60,t:0,life:400,hm:0});s.shake=Math.max(s.shake,6)}}}),
  })},
 ];
-const MUSH={y:[-70,-46,-22],vy:[-0.45,0,0.45],w:34,h:28,sc:0.5,dmg:24,kb:[5,-1.5],kb3:[14,-4],hs3:22}; // Mush It: three waves (top, middle, bottom) spreading slightly; each 24 with a small shove, the third to hit the same target shoves like the old single wave (14,-4)
+const MUSH={y:[-70,-46,-22],vy:[-0.45,0,0.45],w:34,h:28,sc:0.5,dmg:19,kb:[5,-1.5],kb3:[14,-4],hs3:22}; // Mush It: three waves (top, middle, bottom) spreading slightly; each 24 with a small shove, the third to hit the same target shoves like the old single wave (14,-4)
 {const h=CH.find(c=>c.id==='chief').moves.h;h.box=[8,-82,84,52]} // Big Chief's overhead sign chop: covers the whole arc, above his head down to the hip (was [8,-80,84,34])
 {const m=CH.find(c=>c.id==='tedd').moves;m.l.box=[8,-81,81,26];m.h.box=[8,-92,98,76];m.al.box=[0,-61,78,44];m.ah.box=[-15,-37,96,46];m.s2.box=[8,-96,78,46]} // Tedd's boxes, 9% bigger with his bigger sprite (body 65x115, was 60x106); the heavy covers the overhead chop from head height to the knee
 {const m=CH.find(c=>c.id==='bof').moves;m.h.box=[4,-112,60,70];m.ah.box=[-4,-74,76,44]} // Bof's new art: the heavy is a rising Power Fist uppercut (chest to above his head, was [8,-80,74,34]); the air heavy swings at chest height (was low under him, [-14,-34,72,42])
@@ -891,7 +895,8 @@ function hazardStep(s){
 /* ---------- match options (Jon's match setup). s.rules is only there when a match was set up with options; without it everything is the classic 1v1/default game.
    rules: {timer: seconds or 0 = no timer, win:'bars'|'lives', lives:n, hp:% of max health, hazards:false = stage hazards off, ko:'spectate'|'ghost'} + s.team for 2v2 ---------- */
 function fitHp(s,f){const r=s.rules;if(r&&r.hp&&r.hp!==100){f.maxHp=Math.max(1,Math.round(f.maxHp*r.hp/100));f.hp=f.maxHp;f.healLock=f.maxHp}if(r&&r.win==='lives')f.bars=1;return f}
-function applyRules(s,opt){const r={};for(const k of['timer','win','lives','hp','hazards','ko'])if(opt[k]!==undefined)r[k]=opt[k];s.rules=r;
+const CD_SAY={1:['ROUND 1','#f2b134',80],50:['3','#ffffff',120],110:['2','#ffffff',120],170:['1','#ffffff',120],230:['START!','#5ee06a',104]},CD_LEN=240; // online countdown: a beep on 3, 2, 1; START! = go (music starts)
+function applyRules(s,opt){const r={};for(const k of['timer','win','lives','hp','hazards','ko','cd'])if(opt[k]!==undefined)r[k]=opt[k];s.rules=r;
   if(r.timer!==undefined)s.timer=(r.timer||99)*FPS;
   for(const f of s.f){fitHp(s,f);if(r.win==='lives')f.lives=Math.max(1,r.lives||3)}}
 const RESPAWN_T=90; // Lives: 1.5 s on the floor before dropping back in
@@ -1391,7 +1396,8 @@ function step(s,inputs){
   if(s.freeze>0){s.freeze--;for(const f of s.f)bufIn(f,inputs[f.i]);return} // presses during hit-freeze go into the buffer instead of being lost
   if(STAGE.swing)swingStep(s);
 
-  if(s.phase==='intro'){s.pt++;if(s.pt===1)say(s,W/2,200,'ROUND '+s.round,'#f2b134',80);if(s.pt===70)say(s,W/2,210,'FIGHT!','#e0442f',96);if(s.pt>=80)s.phase='fight'}
+  if(s.phase==='intro'){s.pt++;if(s.rules&&s.rules.cd&&s.round===1){CD_SAY[s.pt]&&say(s,W/2,205,...CD_SAY[s.pt]);if(s.pt>=CD_LEN)s.phase='fight'} // online: 3-2-1-START before the first round
+    else{if(s.pt===1)say(s,W/2,200,'ROUND '+s.round,'#f2b134',80);if(s.pt===70)say(s,W/2,210,'FIGHT!','#e0442f',96);if(s.pt>=80)s.phase='fight'}}
   else if(s.phase==='fight'){
     hazardStep(s);
     if(!(s.rules&&s.rules.timer===0))s.timer--;
@@ -3271,8 +3277,8 @@ function hud4(){
   const tt=S.rules&&S.rules.timer===0?'∞':String(Math.max(0,Math.ceil(S.timer/FPS)));g.strokeText(tt,W/2,50);g.fillText(tt,W/2,50);
 }
 function hud(){
-  if(WATCH.on&&!attract){g.save();g.font='12px Rubik,sans-serif';g.textAlign='center';g.fillStyle=WATCH.desync?'#ff6a5a':'#9aa0b8';g.fillText((WATCH.desync?'OUT OF SYNC · ':'')+'WATCHING',W/2,H-6);g.restore()}
-  if(RB.on&&!attract){g.save();g.font='12px Rubik,sans-serif';g.textAlign='center';g.fillStyle=RB.desync?'#ff6a5a':'#9aa0b8';g.fillText((RB.desync?'OUT OF SYNC · ':'')+'ping '+NET.ping+' ms · delay '+RB.delay,W/2,H-6);g.restore()}
+  if(WATCH.on&&!attract){g.save();g.font='12px Rubik,sans-serif';g.textAlign='center';g.fillStyle=WATCH.desync?'#ff6a5a':'#9aa0b8';g.fillText((WATCH.desync?'OUT OF SYNC · ':'')+'WATCHING'+roomLine(),W/2,H-6);g.restore()}
+  if(RB.on&&!attract){g.save();g.font='12px Rubik,sans-serif';g.textAlign='center';g.fillStyle=RB.desync?'#ff6a5a':'#9aa0b8';g.fillText((RB.desync?'OUT OF SYNC · ':'')+'ping '+NET.ping+' ms · delay '+RB.delay+roomLine(),W/2,H-6);g.restore()}
   hud4(); // one HUD for every mode, 1v1 included (Jon, 2026-11-22)
 }
 const KO_SHOW=150,KO_FADE=30; // 3-4 players: a knocked-out body stays 2.5s, then fades out over half a second (drawing only)
@@ -3482,6 +3488,8 @@ const SFX={
   crit(){tone(1800,0.08,'square',0.1,2600);tone(240,0.18,'sine',0.35,60);noise(0.12,0.3,'lowpass',2200)},
   round(){tone(392,0.15,'square',0.1);tone(523,0.25,'square',0.1,0,AC?AC.currentTime+0.16:0)},
   fight(){tone(130,0.6,'sawtooth',0.18,65);noise(0.5,0.3,'lowpass',800);tone(523,0.4,'square',0.08)},
+  beep(){tone(440,0.16,'square',0.12)}, // countdown 3-2-1
+  go(){tone(880,0.5,'square',0.13);tone(1320,0.45,'triangle',0.06)}, // START!
   heal(){const t=AC?AC.currentTime:0;[784,988,1175].forEach((f,i)=>tone(f,0.22,'triangle',0.06,0,t+i*0.06))},
   bonk(){tone(300,0.16,'square',0.14,140);tone(600,0.08,'triangle',0.1,300)},
 };
@@ -3491,7 +3499,7 @@ function sfx(){if(!S||attract||!AC)return;
     if(e.k==='spark'){const c=e.col;if(c==='#7fd0ff')SFX.block();else if(c==='#ff8a1a')SFX.fire();else if(c==='#9bd35a')SFX.poison();else if(c==='#9bf0a0'||c==='#ffe9a0')tone(660,0.08,'triangle',0.05);else SFX.hit(e.big)}
     else if(e.k==='ring'&&e.col==='#7fd0ff'&&!e.small)SFX.glass();
     else if(e.k==='text'){const x=e.txt;
-      if(x==='K.O.!')SFX.ko();else if(x==='FIGHT!')SFX.fight();else if(x.startsWith('ROUND'))SFX.round();else if(x==='TIME!')SFX.round();
+      if(x==='K.O.!')SFX.ko();else if(x==='FIGHT!')SFX.fight();else if(x==='3'||x==='2'||x==='1')SFX.beep();else if(x==='START!')SFX.go();else if(x.startsWith('ROUND'))SFX.round();else if(x==='TIME!')SFX.round();
       else if(x==='SHIELD BREAK!'||x==='BAR BROKEN!')SFX.glass();else if(x==='WALL SPLAT!')SFX.splat();else if(x==='MISS!')SFX.whoosh();else if(x==='CRIT!')SFX.crit();
       else if(x==='BONK!')SFX.bonk();else if(x.startsWith('+')||x.startsWith('HEALING'))SFX.heal();else if(x==='ON DASHER!')SFX.bells();
       else if(e.size>=38)SFX.superStart()}}
@@ -3548,6 +3556,7 @@ function livesLeader(s){let top=null,best=0,tie=false;for(const f of s.f){const 
 function musicFor(){if(!S||attract){const scr=document.querySelector('.screen.on');return scr?'menu':null}
   if(S.phase==='over'){const wc=S.f[S.winner]&&CH[S.f[S.winner].c].id;return MUSIC.themes[wc]?'th:'+wc:AUD.jingleDone?'menu':'victory'} // winner's theme, else the jingle once, then the menu music
   AUD.jingleDone=false;
+  if(S.phase==='intro'&&S.rules&&S.rules.cd&&S.round===1)return null; // online countdown: quiet until START!
   if(S.rules&&S.rules.win==='lives'){const lt=livesLeader(S);if(lt){const id=CH[lt.c].id;if(MUSIC.themes[id])return'th:'+id}return(STAGES[S.stage]||STAGES[0]).id} // Lives mode: the theme of whoever has more lives than everyone else; a tie at the top (or no theme) = stage music
   if(S.musPick>=0){const id=CH[S.f[S.musPick].c].id;if(MUSIC.themes[id])return'th:'+id}
   return(STAGES[S.stage]||STAGES[0]).id}
@@ -3565,7 +3574,7 @@ const renderMusic=async(names,secs)=>{ // test hook: render themes offline to a 
 setTimeout(()=>{if(window.TableTopShowdown)window.TableTopShowdown.renderMusic=renderMusic});
 /* ---- screens ---- */
 let shownAt=0;
-function show(id){shownAt=performance.now();document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id));
+function show(id){shownAt=performance.now();setTimeout(roomTagUI,0);document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id));
   const inFight=!id;$('hudbtns').style.display=inFight?'flex':'none';touchEl.classList.toggle('on',inFight&&isTouch&&!cpuOn[0]);
   $('rot').classList.toggle('need',inFight)}
 function victoryStats(s){ // the end-of-match screen: portraits, score and a side-by-side stat table
@@ -3882,7 +3891,7 @@ $('oSelect').onclick=()=>{if(mode==='replay'){endReplay();toAttract();openDemos(
    side's input is predicted (= their last known input) and, when the real one arrives and differs,
    the game rewinds to that frame and replays it. The simulation is deterministic, so both sides
    end up identical. */
-const VERSION='0.2.21'; // shown on the title screen; online players must match
+const VERSION='0.2.22'; // shown on the title screen; online players must match
 const BUILD='tts-'+VERSION+'-'+CH.length+'-'+STAGES.length;
 $('verTag').textContent='v'+VERSION;
 /* ---- nickname: asked once per device before the main menu, shown to the other players online (display only, never in the sim) ---- */
@@ -3940,6 +3949,12 @@ function bcGuest(code){ // tab-test transport: a guest tab's connection to the h
   ch.onmessage=e=>{const p=e.data;if(p.to!==id)return;if(p.m&&p.m.t==='knock'){if(!opened){opened=true;hs.open&&hs.open()}return}hs.data&&hs.data(p.m)};
   setTimeout(()=>post({from:id,to:'h',m:{t:'knock'}}),50);return c}
 
+function toast(big,small){const el=$('toast');if(!el)return;el.innerHTML=`<b>${esc(big)}</b>${small?'<span>'+esc(small)+'</span>':''}`;el.classList.remove('on');void el.offsetWidth;el.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('on'),2200)}
+const roomLine=()=>NET.code?' · room '+NET.code+(NET.queue&&NET.queue.length?' · '+NET.queue.length+' watching':''):''; // the room code stays visible all match, so late friends can still join (they watch until the next match)
+function roomTagUI(){const el=$('roomTag');if(!el)return;const scr=['sSelect','sStage','sOver'].find(id=>$(id)&&$(id).classList.contains('on'));
+  if(mode!=='online'||!NET.on||!NET.code||!scr){el.style.display='none';return}
+  const n=NET.members.length;el.innerHTML=`Room code <b>${NET.code}</b> <span>· ${n} in the room${n<MAX_ROOM?' · late joiners watch':''}</span>`;el.style.display='block'}
+setInterval(roomTagUI,500);
 const memberName=id=>id==='cpu'?'CPU':((NET.members.find(m=>m.id===id)||{}).name||'?');
 const lineupHumans=()=>NET.lineup.map((id,i)=>id!=='cpu'?i:-1).filter(i=>i>=0); // slots played by people
 function hostRefreshSlots(){NET.names=NET.lineup.map(memberName);NET.cpu=NET.lineup.map(id=>id==='cpu');NET.me=NET.lineup.indexOf('h');for(const g of NET.guests)if(g.ok)g.slot=NET.lineup.indexOf(g.id)}
@@ -3955,8 +3970,8 @@ function netStatusLobby(){ // the room screen: code, players, watchers, and the 
   const humans=NET.lineup.filter(id=>id&&id!=='cpu').length,canStart=NET.host&&!NET.started&&humans>=2&&!(NET.rules&&NET.rules.team&&humans<4&&!cpuFill);
   const meWatching=NET.queue.includes(myId);
   let foot;
-  if(NET.host&&!NET.started)foot=(humans<2?'Send the code to your friends. ':'')+(canStart?`<button type="button" class="pill sel" id="nStart">Start: pick fighters (${humans} players${cpuFill&&humans<NET.size?' + '+(NET.size-humans)+' CPU':''})</button>`:NET.rules&&NET.rules.team&&humans>=2?'2v2 teams needs 4 players (or CPUs for empty slots).':'');
-  else if(!NET.started)foot=meWatching?'The room is full: you’ll watch, and play when it’s your turn.':'Waiting for the host to start…';
+  if(NET.host&&!NET.started)foot=(humans<2?'Send the code to your friends. ':NET.size>2?'<span class="note">More people can still join to watch (up to '+MAX_ROOM+').</span><br>':'')+(canStart?`<button type="button" class="pill sel" id="nStart">Start: pick fighters (${humans} players${cpuFill&&humans<NET.size?' + '+(NET.size-humans)+' CPU':''})</button>`:NET.rules&&NET.rules.team&&humans>=2?'2v2 teams needs 4 players (or CPUs for empty slots).':'');
+  else if(!NET.started)foot=meWatching?'All player spots are taken: you’ll watch, and play when it’s your turn.':'Waiting for the host to start…';
   else foot=meWatching?(NET.phase==='match'?'A match is on: it’ll show up here in a moment…':'You’re watching this one. The players are picking fighters…'):'Players are picking fighters…';
   netStatus(`Room code: ${code}${location.hash.includes('bc')?' <span class="note">(tab-test mode)</span>':''}<div class="note" style="margin:4px 0">Rules: ${rulesText(NET.rules)}</div><div style="margin:6px 0 4px;line-height:1.9">${rows.join('<br>')}</div>`+
     (watch.length?`<div style="margin:0 0 10px"><span class="note">Watching${NET.rules&&NET.rules.rot&&NET.rules.rot!=='off'?' (in turn order)':''}:</span> ${watch.join(', ')}</div>`:'<div style="height:6px"></div>')+foot)}
@@ -4012,7 +4027,8 @@ function hostRecv(g,m){g.lastMsg=performance.now();
     hostRefreshSlots();g.c.send({t:'welcome',id:g.id,v:BUILD,ver:VERSION});hostLobby();
     if(NET.inMatch&&RB.on)hostSendWatch(g); // a match is on: start watching it now
     if(NET.phase==='over')hostPlanNext();
-    if(!NET.started&&NET.lineup.length>=NET.size)setTimeout(()=>{if(NET.host&&!NET.started&&NET.lineup.length>=NET.size)hostGoSelect(false)},400); // room full: straight to character select
+    hostFillOpen(); // character or stage select: take a CPU or empty spot (stage select goes back to character select)
+    if(NET.size===2&&!NET.started&&NET.lineup.length>=2)setTimeout(()=>{if(NET.host&&!NET.started&&NET.size===2&&NET.lineup.length>=2)hostGoSelect(false)},400); // 1v1 room full: straight to character select (3-4 player rooms wait for the host's Start, so more people can join and watch)
     return}
   if(!g.ok)return;
   if(m.t==='in'){if(m.mid!==RB.mid||!RB.on||g.slot<0)return;rbRecvInput(m);netBroadcast(m,g)} // relay to everyone else (players and watchers)
@@ -4042,21 +4058,30 @@ function hostTakeOver(p){ // a guest dropped mid-match: repeat their last input 
   const from=RB.last[p]+1,to=RB.frame+RB.delay,hist=[];for(let f=from;f<=to;f++){RB.inp[p][f]=RB.lastIn[p];hist.push(RB.lastIn[p])}
   RB.last[p]=to;if(hist.length)netBroadcast({t:'in',mid:RB.mid,p,f:to,i:hist,hf:RB.frame,advs:[]});
   if(!RB.own.includes(p))RB.own.push(p);cpuOn[p]=true;NET.cpu[p]=true;cpuDiffs[p]='normal';cpuMem[p]={}}
-function hostGoSelect(keep){ // everyone to character select with the current line-up (keep = players who stay keep their fighters)
+function hostGoSelect(keep,cur){ // everyone to character select with the current line-up (keep = players who stay keep their fighters; cur = the picks made so far this select, by member id / slot)
   if(!NET.host)return;
   if(!NET.started){const fill=NET.rules&&NET.rules.fill==='cpu',L=NET.lineup.slice();if(fill)while(L.length<NET.size)L.push('cpu');NET.lineup=L;NET.started=true} // lock the first line-up
   hostRefreshSlots();NET.n=NET.lineup.length;
-  NET.picks=NET.lineup.map(id=>id==='cpu'?Math.floor(Math.random()*CH.length):keep&&NET.lastLineup&&NET.lastLineup.includes(id)&&NET.pickOf[id]!==undefined?NET.pickOf[id]:null);
+  NET.picks=NET.lineup.map((id,i)=>cur?(id==='cpu'?(cur.cpu[i]!==undefined?cur.cpu[i]:Math.floor(Math.random()*CH.length)):(cur.p[id]!==undefined?cur.p[id]:null)):id==='cpu'?Math.floor(Math.random()*CH.length):keep&&NET.lastLineup&&NET.lastLineup.includes(id)&&NET.pickOf[id]!==undefined?NET.pickOf[id]:null);
   NET.rematch={};NET.next=null;NET.nextQueue=null;NET.swapSel=null;ST_NET.votes={};NET.phase='select';
   for(const g of NET.guests)if(g.ok)try{g.c.send({t:'goselect',slot:g.slot,n:NET.n,names:NET.names,cpu:NET.cpu,rules:NET.rules,picks:NET.picks,members:NET.members,lineup:NET.lineup,queue:NET.queue,size:NET.size})}catch(e){}
   netGoSelect();if(NET.picks.every(x=>x!==null&&x!==undefined))hostPicks()} // nobody new to pick: straight to the stage
+function hostFillOpen(){ // character/stage select, before the match starts: people waiting take CPU spots, then empty ones
+  if(!NET.host||!NET.started||NET.inMatch||(NET.phase!=='select'&&NET.phase!=='stage')||!NET.queue.length)return false;
+  const cur={p:{},cpu:{}};NET.lineup.forEach((id,i)=>{const v=NET.picks[i];if(v===null||v===undefined)return;if(id==='cpu')cur.cpu[i]=v;else cur.p[id]=v});
+  const L=NET.lineup.slice(),inn=[];
+  for(let i=0;i<L.length&&NET.queue.length;i++)if(L[i]==='cpu'){L[i]=NET.queue.shift();inn.push(L[i])}
+  while(L.length<NET.size&&NET.queue.length){L.push(NET.queue.shift());inn.push(L[L.length-1])}
+  if(!inn.length)return false;
+  NET.lineup=L;const msg=inn.map(memberName).join(', ')+(inn.length>1?' joined!':' joined!');
+  toast('PLAYER JOINED',msg);netBroadcast({t:'joined',msg});hostGoSelect(false,cur);hostLobby();return true}
 function hostPicks(){netBroadcast({t:'picks',picks:NET.picks});selectPrompt();selMark();
   if(NET.picks.slice(0,NET.n).every(x=>x!==null&&x!==undefined)){NET.phase='stage';netBroadcast({t:'stage'});setTimeout(()=>{if(mode==='online'&&!NET.inMatch)netOpenStage()},400)}}
 function hostRematchStatus(){const need=lineupHumans().filter(i=>i!==NET.me&&!NET.rematch[i]).map(i=>NET.names[i]||'P'+(i+1));if(!NET.rematch.host)need.unshift(memberName('h'));
   const msg=need.length?'Rematch? Waiting for '+need.join(', ')+'…':'Rematch!';netBroadcast({t:'rematchwait',msg});if($('sOver').classList.contains('on')&&!nextChanged())$('overSub').textContent=msg}
 function hostCheckRematch(){if(!NET.host||!NET.rematch.host||nextChanged())return;if(!lineupHumans().every(i=>i===NET.me||NET.rematch[i]))return;
   const seed=(Date.now()&0xffffff)|1,stage=S?S.stage:0;hostStart(seed,stage)}
-function hostStart(seed,stage){const delay=netDelayFor(),m={t:'start',seed,picks:NET.picks.slice(0,NET.n),stage,sid:STAGES[stage].id,delay,rules:NET.rules,names:NET.names.slice(0,NET.n),cpu:NET.cpu.slice(0,NET.n),lineup:NET.lineup};
+function hostStart(seed,stage){const delay=netDelayFor(),m={t:'start',seed,picks:NET.picks.slice(0,NET.n),stage,sid:STAGES[stage].id,delay,rules:Object.assign({},NET.rules,{cd:1}),names:NET.names.slice(0,NET.n),cpu:NET.cpu.slice(0,NET.n),lineup:NET.lineup};
   NET.lineup.forEach((id,i)=>{if(id!=='cpu')NET.pickOf[id]=NET.picks[i]});NET.lastLineup=NET.lineup.slice();NET.phase='match';
   netBroadcast(m);netStartMatch(m);hostLobby()}
 function netTryStart(){if(!NET.host||stagePick===null)return;if(!NET.picks.slice(0,NET.n).every(x=>x!==null&&x!==undefined))return;
@@ -4135,6 +4160,7 @@ function guestRecv(m){NET.lastMsg=performance.now();
   else if(m.t==='watch')watchFromSnap(m);
   else if(m.t==='nextup'){NET.next=m.next;NET.nextQueue=m.queue;if(m.members)NET.members=m.members;if($('sOver').classList.contains('on'))renderNext()}
   else if(m.t==='cpu'){NET.cpu[m.p]=true;cpuOn[m.p]=true;if(NET.lineup[m.p])NET.lineup[m.p]='cpu';if(S&&(RB.on||WATCH.on))say(S,W/2,150,(NET.names[m.p]||'A PLAYER').toUpperCase()+' LEFT','#ffd34d',30);if($('sOver').classList.contains('on'))$('overSub').textContent=m.msg}
+  else if(m.t==='joined'){toast('PLAYER JOINED',m.msg)}
   else if(m.t==='note'){if($('sOnline').classList.contains('on'))netStatus($('nStatus').innerHTML+'<br><span class="note">'+esc(m.msg)+'</span>')}
   else if(m.t==='tolobby'){NET.started=false;NET.inMatch=false;NET.phase='lobby';RB.on=false;WATCH.on=false;toAttract();show('sOnline');netStatusLobby();netStatus($('nStatus').innerHTML+'<br><span class="note">'+esc(m.msg)+'</span>')}
   else if(m.t==='rematchwait'){if($('sOver').classList.contains('on')&&!nextChanged())$('overSub').textContent=m.msg}
@@ -4213,7 +4239,7 @@ setInterval(()=>{if(!NET.on)return;const now=performance.now();
   const quiet=NET.inMatch?4000:10000; // mid-match the game is frozen anyway: give up on a silent player after 4 s
   if(NET.host){netBroadcast({t:'ping',ts:now});for(const g of [...NET.guests])if(g.ok&&now-g.lastMsg>quiet)hostLost(g,'lost connection')}
   else{netSend({t:'ping',ts:now});if(NET.lastMsg&&now-NET.lastMsg>quiet)netDrop('Lost connection to the host.')}},1000);
-window.TableTopShowdown.net=()=>({frame:WATCH.on?WATCH.f:RB.frame,on:RB.on,watching:WATCH.on,me:NET.me,n:RB.n,own:RB.own,desync:WATCH.on?WATCH.desync:RB.desync,rollbacks:RB.rollbacks,stalls:RB.stalls,sums:WATCH.on?WATCH.sums:RB.sums,code:NET.code,ping:NET.ping,names:NET.names,lineup:NET.lineup,queue:NET.queue,next:NET.next,nextQueue:NET.nextQueue,phase:S&&S.phase,hp:S&&S.f.map(f=>Math.round(f.hp)),hash:S&&stateHash(S)});
+window.TableTopShowdown.net=()=>({frame:WATCH.on?WATCH.f:RB.frame,on:RB.on,watching:WATCH.on,me:NET.me,n:RB.n,own:RB.own,desync:WATCH.on?WATCH.desync:RB.desync,rollbacks:RB.rollbacks,stalls:RB.stalls,sums:WATCH.on?WATCH.sums:RB.sums,code:NET.code,room:roomLine(),ping:NET.ping,names:NET.names,lineup:NET.lineup,queue:NET.queue,next:NET.next,nextQueue:NET.nextQueue,phase:S&&S.phase,hp:S&&S.f.map(f=>Math.round(f.hp)),hash:S&&stateHash(S)});
 audUI();
 $('nHost').onclick=()=>openSetup('online');$('nJoin').onclick=netJoin;$('nCode').addEventListener('keydown',e=>{if(e.key==='Enter')netJoin()});$('nCode').addEventListener('input',e=>{const v=e.target.value.toUpperCase().replace(/[^A-Z]/g,'').slice(0,4);if(v!==e.target.value)e.target.value=v});
 $('nBack').onclick=()=>{netReset();show('sTitle');netStatus('')};

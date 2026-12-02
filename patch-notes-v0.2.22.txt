@@ -1,0 +1,24 @@
+TABLETOP SHOWDOWN - PATCH NOTES v0.2.22
+Released 2026-12-01
+
+ONLINE ROOMS
+- 3-4 player rooms now wait for the host to press Start. Before, a room went straight to character
+  select the moment the last player spot filled, so nobody else could get in to watch. Everyone who
+  joins shows up on the room screen: the first ones in play, the rest watch (in turn order).
+  1v1 rooms still start by themselves.
+- The room code stays on screen all match: at the top of character select, stage select and the
+  victory screen ("Room code ABCD · N in the room"), and on the bottom line during the fight.
+  Anyone who joins late watches the current match live and gets a turn after it (rooms hold 8).
+- Join during character or stage select and you're in: you take a CPU's spot (or an empty one)
+  straight away. Everyone sees a PLAYER JOINED pop-up; on the stage screen everyone goes back to
+  character select. Fighters already picked stay picked, so only the newcomer chooses.
+- Countdown before every online match: ROUND 1, then 3... 2... 1... with a beep on each, then
+  START! and the music kicks in. About 4 seconds to get ready. Local matches keep ROUND 1 / FIGHT!
+
+BALANCE
+- Salty: Bubbles' Pistols reload 1.33s -> 1.83s. Mush It's three waves do 19 each (was 24).
+- Madog: health 1080 -> 1150. Burst Through's armour now soaks up to 120 damage (was 80).
+
+COMING NEXT
+- New theme songs for Calder Grimm, Heavy Rail, Dask and Owen Hale are done and will arrive in a
+  follow-up update. Until then those four get the stage music.

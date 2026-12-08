@@ -1,0 +1,9 @@
+TABLETOP SHOWDOWN - PATCH NOTES v0.2.26
+Released 2026-12-07
+
+ONLINE
+- Smoother 3-4 player online matches. Guests talk to each other through the host, so the lag between
+  two guests is both of their pings added together. The game now picks its input delay from that
+  (it used to look at one ping only), so there are far fewer freezes and rewinds with 3-4 people.
+  The delay shown at the bottom of the screen may be 1-2 frames higher than before in these matches.
+- 3-4 player matches skip the glowing outlines around fighters, which are slow to draw on phones.

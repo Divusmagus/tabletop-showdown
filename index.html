@@ -231,6 +231,7 @@ kbd{font:600 12px Rubik,sans-serif;background:#000;border:1px solid var(--line);
   </div></section>
   <section class="screen" id="sPause"><div class="wrap">
     <h2>Paused</h2>
+    <p class="sub" id="pBy" style="display:none"></p>
     <div class="menu">
       <button class="big" id="pResume" type="button">Resume</button>
       <button class="big" id="pRestart" type="button">Restart match</button>
@@ -278,7 +279,7 @@ const TEN_GRAB_SU=7; // Cheese Grater windup (was 12); hits during the windup an
 /* ---------- stages: floor segments (gaps allowed), an optional water pit, platforms, spawns, hazard ---------- */
 const STAGES=[
   {id:'erebus',name:"Erebus's Lair",camp:'Through Rough Tides',floor:[[WALL_L,355],[595,WALL_R]], // measured from the painted background
-   pit:{x0:355,x1:595,y:FLOOR+48,dmg:10,every:30}, // the vortex: shallow churning water, hurts while you're in it
+   pit:{x0:355,x1:595,y:FLOOR+48,dmg:10,dmgUp:5,dmgMax:40,every:30,pull:0.35,pullUp:0.005,pullMax:1.1}, // the vortex: churning water. Every half second it hurts, 10 then +5 a tick up to 40 the longer you stay in; it drags you toward the centre, 0.35 px/frame rising to 1.1 (the slowest fighter wades at ~1.9, so you can always walk or jump out)
    plats:[{x:382,y:370,w:188},                       // floating rock over the vortex (Tenebrund can reach it)
           {x:WALL_L,y:348,w:172},{x:WALL_L,y:238,w:118},  // left wall shelves
           {x:757,y:314,w:183},{x:800,y:194,w:140}],      // right wall shelves, at different heights
@@ -371,6 +372,9 @@ const multi=s=>s.f.length>2; // 3-4 fighters. With 2 fighters every rule below f
 function sideOf(s,f){return s.team?s.team[f.i]:f.i} // 2v2: fighters on the same side can't hurt each other
 function foes(s,f){return s.f.length===2?[s.f[1-f.i]]:s.f.filter(o=>o!==f&&sideOf(s,o)!==sideOf(s,f)&&!o.ghost===!f.ghost)} // everyone f can hit (ghosts only fight ghosts)
 function nearFoe(s,f,x,y){let b=null,bd=1e9;for(const o of s.f){if(o===f||sideOf(s,o)===sideOf(s,f)||o.st==='ko'||!o.ghost!==!f.ghost)continue;const d=Math.abs(o.x-x)+0.5*Math.abs(o.y-y);if(d<bd){bd=d;b=o}}return b} // nearest living opponent of f to a point
+function grabTarget(s,a,reach,yr){ // the opponent a grab should go for: grabbable, within reach (plus their half-width), the one in front first, then the nearest
+  let best=null,bs=1e9;for(const d of foes(s,a)){if(d.st==='ko'||d.inv>0||d.st==='grabbed'||(multi(s)&&d.st==='grind'))continue;const dx=d.x-a.x;
+    if(Math.abs(dx)>reach+CH[d.c].w/2||Math.abs(d.y-a.y)>yr)continue;const sc=Math.abs(dx)+(Math.sign(dx||a.face)!==a.face?60:0);if(sc<bs){bs=sc;best=d}}return best}
 function opp(s,f){if(s.f.length===2)return s.f[1-f.i];return nearFoe(s,f,f.x,f.y)||foes(s,f)[0]||f} // 1v1: the other fighter; 3-4: the nearest living opponent
 function grabberOf(s,f){if(s.f.length===2)return s.f[1-f.i];return s.f.find(o=>o!==f&&o.grab===f.i&&o.st==='grind')||f} // who is holding f
 
@@ -383,7 +387,8 @@ const GUIDE_T=240,GUIDE_BONUS=1.2; // Guiding Bolt: the mark lasts 4s; his next 
 const DRAGON_CONE=[-2,0,1.4,2.6]; // dragon breath fan: vertical speed of each puff (from his mouth: up a little, straight, down, down to the ground)
 const DRAGON_HURT=[[-88,-118,128,118],[20,-182,56,72]],DRAGON_AIR_Y=-20; // Silver Dragon hurtboxes facing right [x,y,w,h] from his feet: body (haunches to chest, ground to shoulders) + neck/head; raised 20 in the air (hover frames sit higher). Tail and wing tips can't be hit
 const DRAGON_BOX={l:[20,-120,105,60],h:[20,-130,160,110],al:[0,-110,110,80],ah:[-20,-80,120,80]}; // Silver Dragon normals: claw / wing sweep / air claw / air tail, sized to the art
-const FLINCH={light:0.8,step:0.2,min:0.2}; // flinch chance: light attacks 80%, everything else 100%; each repeat of the same attack (a new use of the same move from the same fighter) drops it 20 points, never below 20%. Any different attack landing resets it. Supers, unblockables and launchers always flinch
+const FLINCH={light:0.8,step:0.2,min:0.2,crowd:60}; // crowd: free-for-alls (3-4 fighters, no teams): each time a DIFFERENT attacker lands a hit within 60 frames of the last one, flinch drops another step (shared count, clears after 1s without hits)
+const GRAB_ARMOR=150; // while holding someone (Cheese Grater, Feeding Frenzy) a grappler shrugs off flinches until this much damage has landed on him during the hold; supers, launchers and unblockables still knock him out of it // flinch chance: light attacks 80%, everything else 100%; each repeat of the same attack (a new use of the same move from the same fighter) drops it 20 points, never below 20%. Any different attack landing resets it. Supers, unblockables and launchers always flinch
 const DRAGON_NOFLINCH=30,DRAGON_NOFLINCH_P=0.25,DRAGON_JUMP=1.15,DRAGON_GLIDE=1.35; // Silver Dragon: hits under 30 (after his damage reduction) never flinch him, bigger ones 25% of the time (unblockables always do); jump 15% stronger; 35% faster in the air while gliding
 const FROST_FADE=12,SOREN_BREATH=13,DRAGON_T=480,DRAGON_TAKE=0.8,DRAGON_HIT=1.2,DRAGON_SPD=1.15,GLIDE_VY=1.8; // Soren: breath damage per puff, dragon form (6s): damage taken / dealt, speed; max fall speed while gliding
 const UNION_BREAK=150,PAX_MUL=1.2,SMOKE_LIFE=240,TOTEM_HEAL=5,TOTEM_DMG=12,DEER_DMG=34,DEER_CD=360,TRAIN_END=52,SMOKE_MISS=[0.5,0.25,0],SMOKE_CRIT=0.3,ACR_DMG=18,TRAIN_V=8.5,TRAIN_BASE=6,TRAIN_PER=0.95,TRAIN_WALL=30,STRIKE_HITS=5,STRIKE_DMG=40,HUG_SQUEEZE=22,HUG_THROW=55,DART_CD=360;
@@ -508,7 +513,7 @@ const CH=[
  blurb:'Battlerager dwarf in spiked armor. Shrugs off the damage of a small hit while he waddles in (big hits still land). Fears soap.',
  moves:Object.assign(normals({reach:4}),{
   s1:mv({n:'Cheese Grater',d:'Unblockable grab: grinds them on his spikes, then throws. Hits can\'t stop it (he still takes the damage). If nobody is in reach when pressed, he dashes forward instead (no grab)',su:TEN_GRAB_SU,armor:[0,TEN_GRAB_SU+4],armorCap:9999,ac:4,re:32,dmg:0,box:[10,-80,36,70],grab:true,cd:120,
-    start:(s,a)=>{const d=opp(s,a);if(Math.abs(d.x-a.x)>46+CH[d.c].w/2){a.md.dash=1;a.cd.s1=TEN_DASH_CD;a.armorHp=0}},
+    start:(s,a)=>{const d=grabTarget(s,a,46,90);if(!d){a.md.dash=1;a.cd.s1=TEN_DASH_CD;a.armorHp=0}else a.face=d.x>=a.x?1:-1},
     tick:(s,a,f,m)=>{if(!a.md.dash)return;if(f<TEN_DASH_F&&a.ground)a.vx=a.face*TEN_DASH_V;else if(f===TEN_DASH_F)a.mf=m.len-8}}),
   s2:mv({n:'Stink Cloud',d:'Leaves a cloud that slows and chips anyone inside',su:16,ac:1,re:14,dmg:0,box:[0,0,0,0],cd:420,
     tick:(s,a,f)=>{if(f===16){s.zones.push({k:'stink',o:a.i,x:a.x,y:a.y,w:220,h:160,life:300,tk:0});say(s,a.x,a.y-110,'*SNIFF*','#9bd35a',24)}}}),
@@ -625,8 +630,8 @@ const CH=[
     onHit:(s,a,d)=>{s.fx.push({k:'tbonk',x:d.x,y:d.y-62,life:18,t:0,col:'#e9c46a'});say(s,d.x,d.y-110,'BONK!','#e9c46a',26)}}),
   su:mv({n:'WANNA BE FRIENDS?',d:'He lunges in arms wide for a crushing, unblockable bear hug, then a friendly toss. Misses if they are out of reach',su:16,ac:8,re:30,len:56,dmg:0,box:[0,0,0,0],mv:[[6,24,6]],
     start:(s,a)=>say(s,a.x,a.y-135,'WANNA BE FRIENDS?','#b6f06a',38),
-    tick:(s,a,f)=>{if(f>=14&&f<26&&!a.md.done){const d=opp(s,a); // lunges ~110 units while reaching; grabs within 85 + their half-width, and catches short hops
-      if(d!==a&&Math.abs(d.x-a.x)<85+CH[d.c].w/2&&Math.abs(d.y-a.y)<85&&d.st!=='ko'&&d.inv<=0&&d.st!=='grabbed'&&!(multi(s)&&d.st==='grind')){a.md.done=1;
+    tick:(s,a,f)=>{if(f>=14&&f<26&&!a.md.done){const d=grabTarget(s,a,85,85); // lunges ~110 units while reaching; grabs anyone within 85 + their half-width (the one in front first), and catches short hops
+      if(d){a.md.done=1;a.face=d.x>=a.x?1:-1;
         a.st='grind';a.t=0;a.mv=null;a.hug=1;a.grab=d.i;d.st='grabbed';d.t=0;d.mv=null;d.counter=0;s.shake=8}}}}),
  })},
 {id:'bof',name:'Bof',player:'Dan',camp:'Fallout',role:'Rushdown',
@@ -910,7 +915,7 @@ function dhorvBite(s,a,f,m){const B=DHORV.bite;
   if(a.md.bit===undefined){if(f<6||f>=18)return;
     for(const d of foes(s,a)){if(!isLive(d)||d.inv>0||d.st==='grabbed'||d.st==='ko')continue;if(!hitsF(hbox(a,m.box),d))continue;
       if(monkeyShield(s,a,d,d.x>=a.x?1:-1)){a.md.bit=-1;return}
-      a.md.bit=d.i;a.md.bf=f;a.vx=0;d.st='stun';d.t=0;d.softStun=1;d.stunLen=B.n*B.every+14;d.mv=null;d.vx=0;d.vy=0;
+      a.md.bit=d.i;a.md.bf=f;a.vx=0;a.gArm=0;d.st='stun';d.t=0;d.softStun=1;d.stunLen=B.n*B.every+14;d.mv=null;d.vx=0;d.vy=0;
       say(s,a.x,a.y-125,'FEEDING FRENZY!','#ff6a5a',28);break}
     if(a.md.bit===undefined&&f===17)a.mf=m.len-6;return}
   if(a.md.bit<0)return;const d=s.f[a.md.bit],k=f-a.md.bf;a.mf=Math.min(a.mf,m.su+m.ac);a.vx=0;
@@ -1065,7 +1070,7 @@ CH.forEach((c,i)=>{c.i=i});
 function newFighter(i,ci,x){const c=CH[ci];return{i,c:ci,x,y:floorY(x),pitT:0,vx:0,vy:0,face:i?-1:1,hp:c.hp,maxHp:c.hp,bubLock:0,decree:0,decreeT:0,pamphN:0,missStreak:0,missed:-1,poison:0,poisonLv:0,hawk:0,steady:0,dragon:0,guided:0,tempT:0,burn:0,pax:0,paxLv:0,slowLv:0,berserk:0,softStun:0,brk:0,brkUsed:0,dfx:[0,0,0,0,0],bars:2,calm:0,healLock:c.hp,healLeft:0,temp:0,hwT:0,hwLock:0,stunLen:130,meter:0,st:'idle',t:0,mv:null,mf:0,hitMask:0,md:{},
   hst:0,bst:0,inv:0,armor:0,counter:0,hex:0,muddle:0,reckless:0,demonStreak:0,shield:100,walkArmorCd:0,dmgLog:{},punLog:{},slow:0,haste:0,drop:0,jumps:0,ground:true,prev:0,cd:{s1:0,s2:0},combo:0,splat:0,launched:0,grab:-1,wins:0}}
 /* ---------- stage hazards ---------- */
-const UNDA={every:1200,vary:180,chance:0.25,warn:75,act:40,dmg:150}; // ~20s (+/-3s) a roll; 25% Unda bursts from the vortex
+const UNDA={every:900,vary:180,chance:0.5,warn:75,act:40,dmg:150}; // a roll every ~15s (+/-3s), 50% Unda bursts from the vortex: about one every 30s (was every 20s at 25%, ~80s; Jon 2026-12-07: more often)
 const WIND={k:0.4,calm:480,calmVar:361,gust:300,gustVar:241,ease:0.008}; // calm 8-14s, then a gust 5-9s one random way at 50-100%, repeat; full wind = +/-40% move speed
 const VOLLEY={every:600,vary:180,warn:80,n:14,dmg:22,fire:180,fireDmg:7,platStop:0.5}; // flaming arrow volley every ~10s (+/-3) over a third of the arena
 const DOOR_CRUSH={r:40,dmg:120,stun:60}; // caught in the door as it seals: big hit and a stun
@@ -1091,7 +1096,7 @@ function topSurfaceAt(x){let y=floorY(x);for(const p of PLATS)if(x>=p.x&&x<=p.x+
 function doorClosed(s,d){return!!(s.hz&&s.hz.door&&!s.hz.door[d])}
 function doorBetween(s,x1,x2){if(!STAGE.walls)return false;for(const w of STAGE.walls)if(w.door!==undefined&&doorClosed(s,w.door)&&Math.min(x1,x2)<w.x&&Math.max(x1,x2)>w.x)return true;return false}
 function roomOf(x){const R=STAGE.rooms;if(!R)return-1;for(let i=0;i<R.length;i++)if(x>=R[i][0]&&x<R[i][1])return i;return-1}
-const BOULDER={every:1200,vary:180,warn:70,fall:20,w:100,dmg:120}; // every ~12s (+/-3s) a hill giant's boulder lands on a random spot ~2 fighters wide
+const BOULDER={every:1000,vary:180,warn:70,fall:20,w:100,dmg:120}; // every ~17s (+/-3s; was ~20s, Jon 2026-12-07: slightly more often) a hill giant's boulder lands on a random spot ~2 fighters wide
 function hazardReset(s){const h=s.hz||(s.hz={});
   if(STAGE.hazard==='volley'||STAGE.hazard==='vent'||STAGE.hazard==='bloatfly'||STAGE.hazard==='machines'){const H=STAGE.hazard==='volley'?VOLLEY:STAGE.hazard==='vent'?VENT:STAGE.hazard==='machines'?MACHINES:BLOATFLY;h.m=null;
     h.t=H.every+Math.floor((rngNext(s)*2-1)*H.vary);h.warn=0;h.act=0;if(!h.arrows){h.arrows=[];h.fires=[];h.door=[1,1];h.lock=-1;h.fly=null}return}if(STAGE.hazard==='wind'){if(h.w===undefined){h.w=0;h.wt=0;h.g=0}h.t=h.g?WIND.gust+Math.floor(rngNext(s)*WIND.gustVar):WIND.calm+Math.floor(rngNext(s)*WIND.calmVar);return}const H=STAGE.hazard==='unda'?UNDA:STAGE.hazard==='boulder'?BOULDER:null;
@@ -1156,7 +1161,10 @@ function hazardStep(s){
   if(STAGE.hazard==='volley')volleyStep(s);else if(STAGE.hazard==='vent')ventStep(s);else if(STAGE.hazard==='bloatfly')flyStep(s);
   const P=STAGE.pit;
   if(P)for(const f of s.f){ // the vortex churns anyone in it: slow, and steady damage
-    if(inPit(f)&&f.st!=='ko'){f.slow=Math.max(f.slow,4);if(++f.pitT%P.every===0&&P.dmg)deal(s,null,f,P.dmg,'hazard','Hazard')}else f.pitT=0}
+    if(inPit(f)&&f.st!=='ko'){f.slow=Math.max(f.slow,4);++f.pitT;
+      if(P.dmg&&f.pitT%P.every===0)deal(s,null,f,Math.min(P.dmgMax||P.dmg,P.dmg+(P.dmgUp||0)*(f.pitT/P.every-1)),'hazard','Hazard'); // damage climbs the longer you stay in
+      if(P.pull){const cx=(P.x0+P.x1)/2,d=cx-f.x,pl=Math.min(P.pullMax,P.pull+P.pullUp*f.pitT);if(Math.abs(d)>0.5)f.x+=Math.sign(d)*Math.min(Math.abs(d),pl)}} // ...and the current drags you toward the centre, harder over time
+    else f.pitT=0}
   if(STAGE.hazard==='boulder')return boulderStep(s);
   if(STAGE.hazard==='wind'){const h=s.hz;h.w+=Math.max(-WIND.ease,Math.min(WIND.ease,h.wt-h.w)); // gusts ease in and out
     if(--h.t<=0){if(h.g){h.g=0;h.wt=0}else{const r=rngNext(s);h.g=1;h.wt=(r<0.5?-1:1)*(0.5+0.5*rngNext(s))}hazardReset(s)}return}
@@ -1331,11 +1339,15 @@ function hitF0(s,a,d,o){
     d.armor=0;say(s,d.x,d.y-110,'ARMOR BROKEN!','#ff8a3d',28);s.fx.push({k:'ring',x:d.x,y:d.y-50,life:16,t:0,col:'#cfd6e0',small:true})}
   if(a&&a!==d){a.combo=(d.st==='hit'||d.st==='grabbed')?a.combo+1:1;if(a.combo>=3)say(s,a.x,a.y-140,a.combo+' HITS','#ffd34d',24);if(s.stats){const st=s.stats[a.i];st.hits=(st.hits||0)+1;st.combo=Math.max(st.combo||0,a.combo)}}
   if(d.st==='grabbed')return true;
+  if((d.st==='grind'&&!d.hug)||(d.st==='atk'&&d.mv==='s2'&&d.md&&d.md.bit>=0&&CH[d.c].id==='dhorvos')){ // a grappler holding someone: armor for the hold
+    if(!o.unb&&!o.launch&&o.src!=='su'){d.gArm=(d.gArm||0)+dealt;if(d.gArm<GRAB_ARMOR){say(s,d.x,d.y-CH[d.c].h-24,'ARMOR','#ffb04a',16);return true}}}
   if(d.dragon>0&&!o.unb&&(dealt<DRAGON_NOFLINCH||rngNext(s)<DRAGON_NOFLINCH_P)){if(dealt>=DRAGON_NOFLINCH)say(s,d.x,d.y-150,'UNFAZED','#dfe9ff',20);return true} // Silver Dragon: takes the damage, shrugs off the flinch
   if(d.steady>0&&STEADY_MODE==='B'){say(s,d.x,d.y-100,'STEADY','#f2b134',18);return true} // after a union break (B): takes the damage, doesn't flinch
   if(a&&a!==d&&o.src){const key=a.i+':'+o.src,use=o.use!==undefined?o.use:a.useN; // repeat-flinch: the same attack again flinches less often
     if(d.flK===key){if(d.flU!==use){d.flR=(d.flR||0)+1;d.flU=use}}else{d.flK=key;d.flU=use;d.flR=0}
-    if(!o.unb&&!o.launch&&o.src!=='su'){const ch=Math.max(FLINCH.min,(o.src==='l'||o.src==='al'?FLINCH.light:1)-FLINCH.step*d.flR);
+    if(s.f.length>2&&!s.team){if(s.frame-(d.crT??-1e6)>FLINCH.crowd)d.crN=0; // free-for-all: people taking turns on one target
+      if(d.crA!==undefined&&d.crA!==a.i&&s.frame-(d.crT??-1e6)<=FLINCH.crowd)d.crN=(d.crN||0)+1;d.crA=a.i;d.crT=s.frame}
+    if(!o.unb&&!o.launch&&o.src!=='su'){const rep2=Math.max(d.flR||0,s.f.length>2&&!s.team?d.crN||0:0),ch=Math.max(FLINCH.min,(o.src==='l'||o.src==='al'?FLINCH.light:1)-FLINCH.step*rep2);
       if(ch<1&&rngNext(s)>=ch){if(d.st!=='hit')say(s,d.x,d.y-CH[d.c].h-20,'NO FLINCH','#cfd6e0',16);return true}}}
   const w=CH[d.c].weight;
   d.st='hit';d.t=0;d.mv=null;d.hst=o.hs;d.counter=0;
@@ -1386,7 +1398,7 @@ function tickMove(s,f){
         if(CH[d.c].id==='owen'&&inSmoke(s,d,d.i)){if(rngNext(s)<SMOKE_MISS[Math.min(SMOKE_MISS.length-1,d.missStreak)]){d.missStreak++;f.hitMask|=1;s.fx.push({k:'omiss',x:d.x,y:d.y-50,life:18,t:0,col:'#cfd6e0'});say(s,d.x,d.y-115,'MISS!','#cfd6e0',24);return}d.missStreak=0}
         if(monkeyShield(s,f,d,d.x>=f.x?1:-1)){f.hitMask|=1;return}
         if(d.st==='block'||d.st==='bstun'){d.shield=Math.max(0,d.shield-40);say(s,d.x,d.y-140,'SHIELD CRUNCH','#7fd0ff',22)}
-        f.hitMask|=1;f.st='grind';f.t=0;f.mv=null;d.st='grabbed';d.t=0;d.mv=null;d.counter=0;f.grab=d.i;
+        f.hitMask|=1;f.st='grind';f.t=0;f.mv=null;f.gArm=0;d.st='grabbed';d.t=0;d.mv=null;d.counter=0;f.grab=d.i;
         say(s,f.x,f.y-120,'CHEESE GRATER!','#ffb04a',30);return;
       }
       const dm=(m.dmgs?m.dmgs[wi]:m.dmg)*c.pow,kb=m.kbs?m.kbs[wi]:m.kb;
@@ -1505,6 +1517,7 @@ function separate(s){
 }
 function sepPair(s,a,b){ // 3-4 players: the same push-apart for one pair (a has the lower index)
   if(nettorThru(a)||nettorThru(b)||a.hide||b.hide)return false;
+  if(s.team&&sideOf(s,a)===sideOf(s,b))return false; // team matches: teammates pass through each other (Jon, 2026-12-07)
   if(!a.ghost!==!b.ghost)return false;if(a.st==='grabbed'||b.st==='grabbed'||a.st==='ko'||b.st==='ko')return false;
   if((a.st==='atk'&&a.md&&a.md.drag>=0)||(b.st==='atk'&&b.md&&b.md.drag>=0))return false;
   const ra=hurt(a),rb=hurt(b);if(!(ra[1]<rb[1]+rb[3]&&ra[1]+ra[3]>rb[1]))return false;
@@ -3694,9 +3707,14 @@ function hud4(){
 }
 function hud(){
   if(WATCH.on&&!attract){g.save();g.font='12px Rubik,sans-serif';g.textAlign='center';g.fillStyle=WATCH.desync?'#ff6a5a':'#9aa0b8';g.fillText((WATCH.desync?'OUT OF SYNC · ':'')+'WATCHING'+roomLine(),W/2,H-6);g.restore()}
-  if(RB.on&&!attract){g.save();g.font='12px Rubik,sans-serif';g.textAlign='center';g.fillStyle=RB.desync?'#ff6a5a':'#9aa0b8';g.fillText((RB.desync?'OUT OF SYNC · ':'')+'ping '+NET.ping+' ms · delay '+RB.delay+roomLine(),W/2,H-6);g.restore()}
+  if(RB.on&&!attract){g.save();g.font='12px Rubik,sans-serif';g.textAlign='center';g.fillStyle=RB.desync?'#ff6a5a':'#9aa0b8';g.fillText((RB.desync?'OUT OF SYNC · ':'')+'ping '+NET.ping+' ms · delay '+RB.delay+roomLine(),W/2,H-6);g.restore();netDots()}
   hud4(); // one HUD for every mode, 1v1 included (Jon, 2026-11-22)
 }
+function netDots(){ // one dot per person in the match: green good line, yellow so-so, red slow, grey = the game is waiting on them right now
+  const q=NET.slotPing||[],items=[];for(let p=0;p<RB.n;p++){if(NET.cpu[p])continue;const ms=q[p];let col=ms===undefined||ms<0?'#9aa0b8':ms<80?'#5ad35a':ms<150?'#ffd34d':'#ff5a4a';
+    if(!RB.own.includes(p)&&RB.frame-RB.last[p]>RB.maxAhead-2)col='#6a6f80';items.push([(NET.names[p]||'P'+(p+1))+(p===RB.me?' (you)':''),col])}
+  if(!items.length)return;g.save();g.font='12px Rubik,sans-serif';g.textAlign='left';let x=8;const y=H-6;
+  for(const[t,col]of items){g.fillStyle=col;g.beginPath();g.arc(x+5,y-4,4.5,0,7);g.fill();g.fillStyle='#cfd3e6';g.fillText(t,x+13,y);x+=g.measureText(t).width+26}g.restore()}
 const KO_SHOW=150,KO_FADE=30; // 3-4 players: a knocked-out body stays 2.5s, then fades out over half a second (drawing only)
 function koFade(f){if(!S||S.f.length<3||f.st!=='ko'||f.respawn>0)return 1;return Math.max(0,Math.min(1,1-(f.t-KO_SHOW)/KO_FADE))}
 function render(){
@@ -3739,7 +3757,7 @@ const typing=e=>{const t=e.target;return t&&(t.tagName==='INPUT'||t.tagName==='T
 addEventListener('keydown',e=>{
   if(bindCap&&bindCap.kind==='kb'){e.preventDefault();bindKey(e.code);return} // Controls screen: waiting for a key
   if(typing(e))return; // typing a room code: not a fight input
-  if(e.code==='Escape'){if(S&&!attract&&S.phase!=='over'&&mode!=='online')togglePause();return}
+  if(e.code==='Escape'){if(S&&!attract&&S.phase!=='over'&&!WATCH.on)togglePause();return}
   if(S&&!paused&&(KEYMAP[0][e.code]||KEYMAP[1][e.code]))e.preventDefault();
   keys.add(e.code);taps.add(e.code);
 });
@@ -4245,9 +4263,9 @@ $('stInfo').addEventListener('click',e=>{const id=e.target.id;
   if(id==='stGo')stConfirm();
   else if(id==='stBack'){if(mode==='online'){if(NET.host)hostGoSelect(false);else{netSend({t:'bye'});netReset();show('sOnline');netStatus('You left the room.')}}else{pickStage=picks.length-1;selView=picks[pickStage];show('sSelect');selectPrompt();selInfo();selMark()}}});
 const STAGE_INFO={ // details for the stage screen; 'fav'/'unf' name roles, never single fighters (from CPU-vs-CPU runs, each fighter vs their own average)
-  erebus:{hz:'Unda',hzd:'The vortex in the middle churns and chips anyone standing in it. Every so often the water stirs and the water elemental Unda bursts out, launching anyone in or above the vortex for a huge hit.',
+  erebus:{hz:'Unda',hzd:'The vortex in the middle drags anyone in it toward the centre, harder the longer they stay, and its damage keeps climbing until they get out. About every 30 seconds the water stirs and the water elemental Unda bursts out, launching anyone in or above the vortex for a huge hit.',
     feat:['A floating rock over the vortex','Rock shelves up both walls at different heights','Wet stone floor on both sides'],fav:'Rushdown fighters and wildcards who can get in close over the vortex.',unf:'Zoners: the split floor and wall shelves make it hard to keep your distance.'},
-  goldenfields:{hz:'Hill giant boulders',hzd:'A hill giant lobs a boulder about every 12 seconds. "INCOMING!" and a shadow mark where it lands: it hits everything in that column, platforms included.',
+  goldenfields:{hz:'Hill giant boulders',hzd:'A hill giant lobs a boulder about every 18 seconds. "INCOMING!" and a shadow mark where it lands: it hits everything in that column, platforms included.',
     feat:['A big, flat, open wheat field on the left','The gatehouse and city wall walks, scaffolding, the inn porch and the well roof on the right'],fav:'Zoners and ranged fighters: the open wheat field gives room to shoot.',unf:'Wildcards, and anyone who has to cross all that open ground to get in close.'},
   spine:{hz:'Mountain wind',hzd:'After a calm spell, a gust blows one way for 5 to 9 seconds: walking with it is faster, walking against it is a slog, and it carries jumps.',
     feat:['The slope runs downhill from left to right','Deep snow: everyone is a bit slower and slides when stopping','Fallen trees across the middle, and pine-branch platforms at each end'],fav:'Grapplers and rushdown: the wind and snow drag fights in close.',unf:'Zoners and ranged fighters: gusts and the slope throw off their spacing.'},
@@ -4318,9 +4336,16 @@ $('demoFile').onchange=e=>{const f=e.target.files&&e.target.files[0];if(!f)retur
   if(d&&d.format==='tabletop-showdown-replays'&&Array.isArray(d.replays))d=d.replays[0];demoWatch(d)};rd.readAsText(f)};
 $('oDemo').onclick=()=>{if(lastDemo)demoDownload(lastDemo,demoFile(lastDemo))};
 function startMatch(){REPLAY=null;attract=false;seed=(Date.now()&0xffffff)|1;if(picks.length>2){S=demoNew(picks,seed,stagePick==='random'?Math.floor(Math.random()*STAGES.length):stagePick,matchRules||undefined);cpuMem=S.f.map(()=>({}));paused=false;show(null);acc=0;last=performance.now();return}S=demoNew(picks[0],picks[1],seed,stagePick==='random'?Math.floor(Math.random()*STAGES.length):stagePick,matchRules||undefined);cpuMem=[{},{}];paused=false;show(null);acc=0;last=performance.now()}
-function togglePause(){if(!S)return;if(mode==='online'){if(confirm('Leave the online match?')){netSend({t:'bye'});netReset();toAttract();show('sTitle')}return}paused=!paused;show(paused?'sPause':null)}
+function togglePause(){if(!S)return;if(mode==='online'){if(WATCH.on)return;netPauseReq(!paused);return}paused=!paused;pauseUI();show(paused?'sPause':null)}
+function pauseUI(){const on=mode==='online';$('pBy').style.display=on&&NET.paused?'':'none';if(on&&NET.paused)$('pBy').textContent='Paused by '+NET.paused+'. Anyone can resume.';
+  $('pRestart').style.display=$('pSelect').style.display=on?'none':'';$('pQuit').textContent=on?'Leave match':'Quit to title'}
+function netPauseReq(on){if(!NET.inMatch||(on&&S&&S.phase==='over'))return;const me=NET.me>=0?NET.names[NET.me]||MYNAME||'A player':'The host';if(NET.host)netPauseSet(on,me);else netSend({t:'pause',on:on?1:0})} // guests ask the host; the host tells everyone
+function netPauseSet(on,by,fromHost){ // online pause: every player's game stops on the same screen (rollback lines the frames back up afterwards)
+  if(NET.host)netBroadcast({t:'pause',on:on?1:0,by});
+  if(!S||attract)return;paused=on;NET.paused=on?(by||'someone'):null;acc=0;last=performance.now();pauseUI();
+  if(on)show('sPause');else{show(null);toast('RESUMED',by?by+' resumed':'')}}
 $('bPause').onclick=togglePause;
-$('pResume').onclick=togglePause;
+$('pResume').onclick=()=>{if(mode==='online'){netPauseReq(false);return}togglePause()};
 $('pRestart').onclick=()=>{if(mode==='replay')demoWatch(REPLAY.d);else startMatch()};
 function toAttract(){attract=true;S=null;paused=false}
 $('pSelect').onclick=()=>{if(mode==='replay'){endReplay();toAttract();openDemos();return}toAttract();openSelect()};
@@ -4334,7 +4359,7 @@ $('oSelect').onclick=()=>{if(mode==='replay'){endReplay();toAttract();openDemos(
    side's input is predicted (= their last known input) and, when the real one arrives and differs,
    the game rewinds to that frame and replays it. The simulation is deterministic, so both sides
    end up identical. */
-const VERSION='0.2.26'; // shown on the title screen; online players must match
+const VERSION='0.2.27'; // shown on the title screen; online players must match
 const BUILD='tts-'+VERSION+'-'+CH.length+'-'+STAGES.length;
 $('verTag').textContent='v'+VERSION;
 /* ---- nickname: asked once per device before the main menu, shown to the other players online (display only, never in the sim) ---- */
@@ -4355,7 +4380,9 @@ $('setName').onclick=askName;nameUI();if(!MYNAME)askName();
       $('verReload').onclick=()=>location.replace(location.pathname+'?v='+m[1])}}).catch(()=>{})})();
 const NET={on:false,host:false,code:'',peer:null,conn:null,bc:null,guests:[],gid:0,me:-1,myId:null,size:2,n:2,members:[],lineup:[],queue:[],next:null,nextQueue:null,names:[],cpu:[],picks:[],pickOf:{},lastLineup:null,rules:null,oppName:'',started:false,inMatch:false,phase:'lobby',rematch:{},ping:0,pings:[],lastMsg:0,swapSel:null};
 const RB={on:false,n:2,me:0,own:[0],delay:2,frame:0,inp:[],pred:[],last:[],lastIn:[],adv:[],snaps:{},rollTo:null,maxAhead:8,sums:{},desync:false,stalls:0,rollbacks:0};
-function deepClone(o){if(o===null||typeof o!=='object')return o;if(Array.isArray(o)){const a=new Array(o.length);for(let i=0;i<o.length;i++)a[i]=deepClone(o[i]);return a}const r={};for(const k in o)r[k]=deepClone(o[k]);return r}
+function deepClone(o){if(o===null||typeof o!=='object')return o;return dcObj(o)}
+function dcObj(o){if(Array.isArray(o)){const n=o.length,a=new Array(n);for(let i=0;i<n;i++){const v=o[i];a[i]=(v!==null&&typeof v==='object')?dcObj(v):v}return a}
+  const r={},ks=Object.keys(o);for(let i=0;i<ks.length;i++){const k=ks[i],v=o[k];r[k]=(v!==null&&typeof v==='object')?dcObj(v):v}return r} // rollback snapshots: a plain copy of the match, ~10% quicker than the old for-in copy
 function stateHash(st){let h=st.frame*31+st.rng;for(const f of st.f)h=(h*33+Math.round(f.x*10)*7+Math.round(f.y*10)*13+Math.round(f.hp*10)+f.bars*1000+f.wins*99991)|0;return h}
 // Connection helpers. STUN finds each phone's public address; TURN relays the traffic when the two can't
 // reach each other directly (cellular data, work/school Wi-Fi). Paste Open Relay (Metered) credentials into TURN_EXTRA.
@@ -4402,8 +4429,24 @@ const memberName=id=>id==='cpu'?'CPU':((NET.members.find(m=>m.id===id)||{}).name
 const lineupHumans=()=>NET.lineup.map((id,i)=>id!=='cpu'?i:-1).filter(i=>i>=0); // slots played by people
 function hostRefreshSlots(){NET.names=NET.lineup.map(memberName);NET.cpu=NET.lineup.map(id=>id==='cpu');NET.me=NET.lineup.indexOf('h');for(const g of NET.guests)if(g.ok)g.slot=NET.lineup.indexOf(g.id)}
 function hostLobbyLineup(){NET.lineup=NET.members.slice(0,NET.size).map(m=>m.id);NET.queue=NET.members.slice(NET.size).map(m=>m.id);hostRefreshSlots()} // before the first match: first come, first play
-function netBroadcast(m,except){for(const g of NET.guests)if(g!==except&&g.ok)try{g.c.send(m)}catch(e){}}
-function netSend(m){if(NET.host)netBroadcast(m);else try{NET.conn&&NET.conn.send(m)}catch(e){}} // guests talk to the host; the host talks to everyone
+/* Button presses travel on their own "fire and forget" channel (unordered, no resends): a late or lost packet never holds up the
+   ones behind it. Nothing gets lost for good because every packet carries all the frames the other side hasn't confirmed yet
+   (each side reports the last frame it has from everyone, "ack"), so the next packet fills any gap. Everything else (match start,
+   picks, sync checks, pause) stays on the normal guaranteed channel. Plain JSON on the fast channel: cheap to pack and unpack. */
+const FAST_ID=10,FAST_MAX=60; // negotiated data channel id (both ends open it themselves, no extra handshake); most frames per packet
+function netFastInit(c,handler){const pc=c&&c.peerConnection;if(!pc||!pc.createDataChannel||c._fast)return;
+  try{const ch=pc.createDataChannel('tts-fast',{negotiated:true,id:FAST_ID,ordered:false,maxRetransmits:0});
+    ch.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(err){return}handler(m)};c._fast=ch}catch(e){}}
+function netFastOpen(c){return!!(c&&c._fast&&c._fast.readyState==='open')}
+const TEST_DROP=+((location.hash.match(/drop=(\d+)/)||[])[1]||0); // tab tests: #bc&drop=20 throws away 20% of button packets, to prove the gaps get filled
+function netSendFast(c,m){if(!c)return;if(TEST_DROP&&Math.random()*100<TEST_DROP)return;
+  if(netFastOpen(c)){if(c._fast.bufferedAmount>16000){NET.thinned=(NET.thinned|0)+1;return}try{c._fast.send(JSON.stringify(m))}catch(e){}return}
+  if(netSkip(c,m))return;try{c.send(m)}catch(e){}} // no fast channel (tab tests, very old browsers): the normal channel, thinned when it backs up
+const NET_BACKLOG=1500; // bytes waiting in a connection's send queue before input packets start being thinned out
+function netBacked(c){if(!c)return false;const dc=c.dataChannel;return(dc&&dc.bufferedAmount>NET_BACKLOG)||(c.bufferSize|0)>2} // the line can't keep up: data is piling up instead of going out
+function netSkip(c,m){if((m.t!=='in'&&m.t!=='ins')||(RB.frame%4)===0||!netBacked(c))return false;NET.thinned=(NET.thinned|0)+1;return true} // packets carry every unconfirmed frame, so skipping some loses nothing and stops a backed-up line from building an ever-growing delay
+function netBroadcast(m,except){for(const g of NET.guests)if(g!==except&&g.ok&&!netSkip(g.c,m))try{g.c.send(m)}catch(e){}}
+function netSend(m){if(NET.host)netBroadcast(m);else if(!netSkip(NET.conn,m))try{NET.conn&&NET.conn.send(m)}catch(e){}} // guests talk to the host; the host talks to everyone
 const chipHTML=i=>`<span class="chip" style="background:${PCOL[i]};color:#0b0918;border-radius:5px;padding:0 6px;font:14px Bangers,Impact,sans-serif">P${i+1}</span>`;
 function netStatusLobby(){ // the room screen: code, players, watchers, and the host's Start button
   const code=`<b style="font-size:28px;letter-spacing:4px;color:#f2b134">${NET.code}</b>`,cpuFill=NET.rules&&NET.rules.fill==='cpu',myId=NET.host?'h':NET.myId;
@@ -4423,11 +4466,11 @@ $('nStatus').addEventListener('click',e=>{if(e.target.id==='nStart')hostGoSelect
 /* ---- connections ---- */
 function hostAccept(c){ // a guest knocking on the host's room
   const g={c,id:null,slot:-1,ok:false,lastMsg:performance.now(),ping:0,pings:[]};
-  c.on('data',m=>{if(!g.dead)hostRecv(g,m)});c.on('close',()=>{if(!g.dead)hostLost(g,'left')});c.on('error',()=>{if(!g.dead)hostLost(g,'lost connection')});
+  c.on('data',m=>{if(!g.dead)hostRecv(g,m)});c.on('open',()=>netFastInit(c,m=>{if(!g.dead)hostRecv(g,m)}));c.on('close',()=>{if(!g.dead)hostLost(g,'left')});c.on('error',()=>{if(!g.dead)hostLost(g,'lost connection')});
   NET.guests.push(g)}
 function guestUse(c){
   NET.conn=c;
-  c.on('open',()=>{if(c._dead)return;NET.lastMsg=performance.now();c.send({t:'hello',v:BUILD,ver:VERSION,name:MYNAME});netStatus('Connected! Checking versions…')});
+  c.on('open',()=>{if(c._dead)return;netFastInit(c,m=>{if(!c._dead)guestRecv(m)});NET.lastMsg=performance.now();c.send({t:'hello',v:BUILD,ver:VERSION,name:MYNAME});netStatus('Connected! Checking versions…')});
   c.on('data',m=>{if(!c._dead)guestRecv(m)});c.on('close',()=>{if(!c._dead)netDrop('The host closed the room.')});c.on('error',()=>{if(!c._dead)netDrop('Connection error.')});
 }
 function netHost(){
@@ -4474,7 +4517,9 @@ function hostRecv(g,m){g.lastMsg=performance.now();
     if(NET.size===2&&!NET.started&&NET.lineup.length>=2)setTimeout(()=>{if(NET.host&&!NET.started&&NET.size===2&&NET.lineup.length>=2)hostGoSelect(false)},400); // 1v1 room full: straight to character select (3-4 player rooms wait for the host's Start, so more people can join and watch)
     return}
   if(!g.ok)return;
-  if(m.t==='in'){if(m.mid!==RB.mid||!RB.on||g.slot<0)return;rbRecvInput(m);netBroadcast(m,g)} // relay to everyone else (players and watchers)
+  if(m.t==='in'){if(m.mid!==RB.mid||!RB.on||g.slot<0)return;rbRecvInput(m);if(m.ack){g.ack=g.ack||[];for(let p=0;p<m.ack.length;p++)g.ack[p]=Math.max(g.ack[p]??-1,m.ack[p])}} // the host sends everyone what they're missing each frame (rbSendAll)
+  else if(m.t==='pause'){if(NET.inMatch)netPauseSet(!!m.on,NET.names[g.slot]||memberName(g.id))}
+  else if(m.t==='away'){netBroadcast(m,g);const nm=NET.names[m.p]||'A player';toast(m.on?nm.toUpperCase()+' TABBED OUT':nm.toUpperCase()+' IS BACK',m.on?'Their fighter keeps going as long as their browser lets it.':'')}
   else if(m.t==='sum'){if(m.mid!==RB.mid)return;const mine=RB.sums[m.f];if(mine!==undefined&&mine!==m.h&&!RB.desync){RB.desync=true;console.warn('TableTop Showdown: desync with P'+(g.slot+1)+' at frame',m.f)}}
   else if(m.t==='pick'){if(g.slot<0)return;NET.picks[g.slot]=m.ci;hostPicks()}
   else if(m.t==='svote'){if(g.slot<0)return;const i=stFromKey(m.k);if(i===-1)return;ST_NET.votes[g.slot]=i;if($('sStage').classList.contains('on')){stPromptUI();stInfoUI();stMark()}}
@@ -4499,7 +4544,7 @@ function hostLost(g,why){g.dead=true;NET.guests=NET.guests.filter(x=>x!==g);if(!
   netBroadcast({t:'note',msg:name+' '+why+'.'});hostGoSelect(true)}
 function hostTakeOver(p){ // a guest dropped mid-match: repeat their last input up to now, then a CPU plays their fighter
   const from=RB.last[p]+1,to=RB.frame+RB.delay,hist=[];for(let f=from;f<=to;f++){RB.inp[p][f]=RB.lastIn[p];hist.push(RB.lastIn[p])}
-  RB.last[p]=to;if(hist.length)netBroadcast({t:'in',mid:RB.mid,p,f:to,i:hist,hf:RB.frame,advs:[]});
+  RB.last[p]=to;rbAck(p);
   if(!RB.own.includes(p))RB.own.push(p);cpuOn[p]=true;NET.cpu[p]=true;cpuDiffs[p]='normal';cpuMem[p]={}}
 function hostGoSelect(keep,cur){ // everyone to character select with the current line-up (keep = players who stay keep their fighters; cur = the picks made so far this select, by member id / slot)
   if(!NET.host)return;
@@ -4538,6 +4583,7 @@ function hostSendWatch(g){ // someone joined mid-match: send them a confirmed sn
   const lm=rbRemoteMin();let F=Math.min(lm+1,RB.frame-1);while(F<RB.frame&&!RB.snaps[F])F++;
   if(!RB.snaps[F]||F<0){setTimeout(()=>{if(!g.dead&&NET.inMatch)hostSendWatch(g)},150);return}
   const inps=[];for(let p=0;p<RB.n;p++){const top=RB.own.includes(p)?RB.frame+RB.delay:RB.last[p],a=[];for(let f=F;f<=top&&RB.inp[p][f]!==undefined;f++)a.push(RB.inp[p][f]);inps.push(a)}
+  g.wsent=inps.map((a,p)=>F+a.length-1);
   try{g.c.send({t:'watch',mid:RB.mid,F,snap:RB.snaps[F],inps,n:RB.n,names:NET.names,cpu:NET.cpu,picks:NET.picks,rules:NET.rules,stage:S.stage})}catch(e){}}
 
 /* ---- after a match: who plays next (rotation rule, then the host can swap people) ---- */
@@ -4587,7 +4633,11 @@ function onlineOver(){if(mode!=='online')return;NET.phase='over';if(NET.host){ho
 /* ---- guest: messages from the host ---- */
 function guestRecv(m){NET.lastMsg=performance.now();
   if(m.t==='in'){if(WATCH.on)watchRecv(m);else rbRecvInput(m)}
-  else if(m.t==='clk'){if(RB.on&&m.mid===RB.mid){RB.hf=m.hf;RB.hadv=(m.advs||[])[RB.me]||0}}
+  else if(m.t==='ins'){if(!RB.on||m.mid!==RB.mid)return;for(const[p,f,i]of m.L)rbRecvInput({mid:m.mid,p,f,i,hf:m.hf,advs:m.advs});if(m.ack)for(let p=0;p<m.ack.length;p++)RB.peerAck[p]=Math.max(RB.peerAck[p]??-1,m.ack[p]);if(m.q)NET.slotPing=m.q}
+  else if(m.t==='delay'){if(RB.on&&m.mid===RB.mid)RB.delayWant=m.d}
+  else if(m.t==='pause'){netPauseSet(!!m.on,m.by,true)}
+  else if(m.t==='away'){const nm=NET.names[m.p]||'A player';toast(m.on?nm.toUpperCase()+' TABBED OUT':nm.toUpperCase()+' IS BACK',m.on?'Their fighter keeps going as long as their browser lets it.':'')}
+  else if(m.t==='clk'){if(RB.on&&m.mid===RB.mid){RB.hf=Math.max(RB.hf,m.hf);RB.hadv=(m.advs||[])[RB.me]||0}}
   else if(m.t==='sum'){if(WATCH.on){if(m.mid===WATCH.mid){WATCH.hsums[m.f]=m.h;watchCheck(m.f)}return}
     if(m.mid!==RB.mid)return;const mine=RB.sums[m.f];if(mine!==undefined&&mine!==m.h&&!RB.desync){RB.desync=true;console.warn('TableTop Showdown: desync at frame',m.f)}}
   else if(m.t==='welcome'){NET.on=true;NET.myId=m.id;netStatus('Connected!')}
@@ -4628,8 +4678,9 @@ function netStartMatch(m){
   RB.delay=m.delay||2;RB.maxAhead=8+(RB.delay-2)*2;
   REPLAY=null;S=demoNew(picks,m.seed,m.stage,NET.rules||undefined);cpuMem=picks.map(()=>({}));
   const own=NET.host?[...(NET.me>=0?[NET.me]:[]),...picks.map((_,i)=>i).filter(i=>i!==NET.me&&NET.cpu[i])]:[NET.me];
-  Object.assign(RB,{on:true,mid:m.seed,n,me:NET.me,own,frame:0,inp:picks.map(()=>({})),pred:picks.map(()=>({})),last:picks.map(()=>RB.delay-1),lastIn:picks.map(()=>0),adv:picks.map(()=>0),gf:picks.map(()=>0),hf:0,hadv:0,snaps:{},rollTo:null,sums:{},desync:false,stalls:0,rollbacks:0});
-  for(let p=0;p<n;p++)for(let f=0;f<RB.delay;f++)RB.inp[p][f]=0}
+  Object.assign(RB,{on:true,mid:m.seed,n,me:NET.me,own,frame:0,inp:picks.map(()=>({})),pred:picks.map(()=>({})),last:picks.map(()=>RB.delay-1),lastIn:picks.map(()=>0),adv:picks.map(()=>0),gf:picks.map(()=>0),hf:0,hadv:0,snaps:{},rollTo:null,sums:{},desync:false,stalls:0,rollbacks:0,ack:picks.map(()=>RB.delay-1),peerAck:picks.map(()=>RB.delay-1),delayWant:undefined,aStalls:0,aRolls:0,calm:0,stallT:0});VIS.length=0;
+  NET.paused=null;for(const g of NET.guests){g.ack=picks.map(()=>RB.delay-1);g.wsent=null;g.wfrom=-1}
+  for(let p=0;p<n;p++)for(let f=0;f<RB.delay;f++)RB.inp[p][f]=0;for(const g of NET.guests)if(g.slot<0)g.wsent=picks.map(()=>RB.delay-1)}
 
 /* ---- watchers: run the match from the relayed inputs (no rollback, just a few frames behind the players) ---- */
 const WATCH={on:false};
@@ -4652,28 +4703,53 @@ function watchBacklog(){let k=0;while(k<40&&watchReady(WATCH.f+k))k++;return k}
 function localInput(){const pads=padsNow();let b=kbBits(KEYMAP[0])|kbBits(KEYMAP[1])|touchBits|touchTap;for(let i=0;i<pads.length;i++)b|=padBits(pads[i],i);taps.clear();touchTap=0;return b}
 function rbRemoteMin(){let m=Infinity;for(let p=0;p<RB.n;p++)if(!RB.own.includes(p))m=Math.min(m,RB.last[p]);return m===Infinity?RB.frame+RB.delay:m}
 function rbRecvInput(m){const p=m.p;if(!RB.on||m.mid!==RB.mid||p===undefined||RB.own.includes(p)||!RB.inp[p])return; // packets from an earlier match are ignored
-  if(NET.host){if(m.gf!==undefined){RB.gf[p]=m.gf;RB.adv[p]=m.adv||0}} // clock sync runs along each host-guest link, by frame numbers
-  else if(m.hf!==undefined){RB.hf=m.hf;RB.hadv=(m.advs||[])[RB.me]||0}
+  if(NET.host){if(m.gf!==undefined&&m.gf>=(RB.gf[p]||0)){RB.gf[p]=m.gf;RB.adv[p]=m.adv||0}} // clock sync runs along each host-guest link, by frame numbers
+  else if(m.hf!==undefined&&m.hf>=RB.hf){RB.hf=m.hf;RB.hadv=(m.advs||[])[RB.me]||0}
   for(let k=0;k<m.i.length;k++){const f=m.f-m.i.length+1+k;if(RB.inp[p][f]!==undefined)continue;RB.inp[p][f]=m.i[k];
     if(f>RB.last[p]){RB.last[p]=f;RB.lastIn[p]=m.i[k]}
-    if(f<RB.frame&&RB.pred[p][f]!==undefined&&RB.pred[p][f]!==m.i[k])RB.rollTo=RB.rollTo===null?f:Math.min(RB.rollTo,f)}}
+    if(f<RB.frame&&RB.pred[p][f]!==undefined&&RB.pred[p][f]!==m.i[k])RB.rollTo=RB.rollTo===null?f:Math.min(RB.rollTo,f)}
+  rbAck(p)}
+function rbAck(p){while(RB.inp[p][RB.ack[p]+1]!==undefined)RB.ack[p]++} // highest frame we have every input up to, for player p
 function rbInputs(f){const out=new Array(RB.n);for(let p=0;p<RB.n;p++){let v=RB.inp[p][f];if(v===undefined){if(RB.own.includes(p))v=0;else{v=RB.lastIn[p];RB.pred[p][f]=v}}out[p]=v}return out}
 function hostAdvs(){return RB.gf.map((gf,p)=>RB.own.includes(p)?0:RB.frame-gf)}
 function rbTick(){ // one 60Hz frame of online play; returns false when it has to wait for someone
   const lm=rbRemoteMin();if(RB.frame-lm>RB.maxAhead){RB.stalls++;return false}
+  if(RB.delayWant!==undefined&&RB.delayWant!==RB.delay){RB.delay=Math.max(2,Math.min(7,RB.delayWant));RB.maxAhead=Math.max(RB.maxAhead,8+(RB.delay-2)*2)} // the host moved the delay (rbAdapt)
   const tf=RB.frame+RB.delay;
-  if(RB.own.length&&RB.inp[RB.own[0]][tf]===undefined){const clk=NET.host?{hf:RB.frame,advs:hostAdvs()}:{gf:RB.frame,adv:RB.frame-RB.hf};
-    for(const p of RB.own){RB.inp[p][tf]=p===RB.me?localInput():SIM.cpuInput(S,p,cpuDiffs[p]||'normal',cpuMem[p]||(cpuMem[p]={}));
-      const hist=[];for(let k=Math.max(0,tf-4);k<=tf;k++)hist.push(RB.inp[p][k]??0);netSend({t:'in',mid:RB.mid,p,f:tf,i:hist,...clk})}}
-  else if(NET.host&&!RB.own.length&&RB.frame%3===0)netSend({t:'clk',mid:RB.mid,hf:RB.frame,advs:hostAdvs()}); // the host sits out with no CPUs: it still keeps everyone's clock
+  for(const p of RB.own)if(RB.inp[p][tf]===undefined){const v=p===RB.me?localInput():SIM.cpuInput(S,p,cpuDiffs[p]||'normal',cpuMem[p]||(cpuMem[p]={}));
+    for(let f=RB.ack[p]+1;f<=tf;f++)RB.inp[p][f]=v;rbAck(p)} // the delay went up: the frames in between get the same buttons, so nobody waits for a frame that never comes
+  rbSendAll();
   if(RB.rollTo!==null&&RB.rollTo<RB.frame&&RB.snaps[RB.rollTo]){ // rewind and replay with the real inputs
-    RB.rollbacks++;S=deepClone(RB.snaps[RB.rollTo]);for(let f=RB.rollTo;f<RB.frame;f++){RB.snaps[f]=deepClone(S);const I=rbInputs(f);demoRec(f,I);SIM.step(S,I)}}
+    RB.rollbacks++;const pre=S.f.map(f=>[f.x,f.y]);
+    S=deepClone(RB.snaps[RB.rollTo]);for(let f=RB.rollTo;f<RB.frame;f++){if(f>RB.rollTo)RB.snaps[f]=deepClone(S);const I=rbInputs(f);demoRec(f,I);SIM.step(S,I)}
+    S.f.forEach((f,i)=>{const dx=pre[i][0]-f.x,dy=pre[i][1]-f.y;if(Math.abs(dx)>90||Math.abs(dy)>90)return;const v=VIS[i]||(VIS[i]={dx:0,dy:0});v.dx+=dx;v.dy+=dy})} // smooth the correction on screen (rbVisDecay)
   RB.rollTo=null;
   RB.snaps[RB.frame]=deepClone(S);{const I=rbInputs(RB.frame);demoRec(RB.frame,I);SIM.step(S,I)}RB.frame++;
   const old=RB.frame-RB.maxAhead-4;delete RB.snaps[old];for(let p=0;p<RB.n;p++){delete RB.pred[p][old];delete RB.inp[p][old-60]}
+  if(RB.frame%120===0)for(const k in RB.snaps)if(+k<old)delete RB.snaps[k]; // tidy up after a delay change
+  rbVisDecay();if(NET.host)rbAdapt();
   const cf=RB.frame-RB.maxAhead-2; // old enough that every input is known: compare a checksum now and then
   if(cf>0&&cf%120===0&&lm>=cf&&RB.snaps[cf+1]){const h=stateHash(RB.snaps[cf+1]);RB.sums[cf]=h;netSend({t:'sum',mid:RB.mid,f:cf,h})}
   return true}
+function rbWindow(p,from,upto){const i=[];const s0=from,e=Math.min(upto,s0+FAST_MAX-1);for(let f=s0;f<=e;f++){const v=RB.inp[p][f];if(v===undefined)break;i.push(v)}return[p,s0+i.length-1,i]} // [player, last frame, buttons from 'from' on]
+function rbSendAll(){ // every frame: each player gets every input frame they haven't confirmed yet
+  if(NET.host){const advs=hostAdvs(),q=NET.slotPing;
+    for(const g of NET.guests){if(!g.ok)continue;
+      if(g.slot>=0){const ack=g.ack||[],L=[];for(let p=0;p<RB.n;p++){if(p===g.slot)continue;const from=(ack[p]??-1)+1;if(from<=RB.ack[p])L.push(rbWindow(p,from,RB.ack[p]))}
+        netSendFast(g.c,{t:'ins',mid:RB.mid,hf:RB.frame,advs,ack:RB.ack,L,q})}
+      else if(NET.inMatch){g.wsent=g.wsent||[];for(let p=0;p<RB.n;p++){const from=Math.max(g.wsent[p]??-1,(g.wfrom??-1))+1;if(from>RB.ack[p])continue;const a=[];for(let f=from;f<=RB.ack[p];f++)a.push(RB.inp[p][f]);g.wsent[p]=RB.ack[p];
+        try{g.c.send({t:'in',mid:RB.mid,p,f:RB.ack[p],i:a})}catch(e){}}}}} // watchers: the guaranteed channel, in order, no rollback on their side
+  else if(NET.conn){const p=RB.me,from=(RB.peerAck[p]??-1)+1;const w=from<=RB.ack[p]?rbWindow(p,from,RB.ack[p]):[p,from-1,[]];
+    netSendFast(NET.conn,{t:'in',mid:RB.mid,p,f:w[1],i:w[2],ack:RB.ack,gf:RB.frame,adv:RB.frame-RB.hf})}}
+const VIS=[]; // display-only offsets that ease a fighter from where it was predicted to be to where it really is after a rollback
+function rbVisDecay(){for(const v of VIS)if(v){v.dx*=0.55;v.dy*=0.55;if(Math.abs(v.dx)<0.3)v.dx=0;if(Math.abs(v.dy)<0.3)v.dy=0}}
+function rbAdapt(){ // the host nudges everyone's input delay every 3s: up a frame when lines are slow or the game keeps waiting/rewinding, down again once it's been calm for a while
+  if(RB.frame%180!==90)return;const st=RB.stalls-(RB.aStalls||0),rb=RB.rollbacks-(RB.aRolls||0);RB.aStalls=RB.stalls;RB.aRolls=RB.rollbacks;
+  let want=netDelayFor();if(st>15||rb>150)want=Math.max(want,RB.delay+1);
+  let d=RB.delay;if(want>d)d++;else if(want<d&&st<3&&rb<60){RB.calm=(RB.calm||0)+1;if(RB.calm>=2){d--;RB.calm=0}}else RB.calm=0;
+  d=Math.max(2,Math.min(7,d));if(d!==RB.delay){RB.delayWant=d;netBroadcast({t:'delay',mid:RB.mid,d})}}
+function rbWaiting(){ // who everyone is waiting for (stalled): the remote player furthest behind
+  let w=-1,m=Infinity;for(let p=0;p<RB.n;p++)if(!RB.own.includes(p)&&RB.last[p]<m){m=RB.last[p];w=p}return w}
 function rbSkip(){ // keep the clocks together along each host-guest link: whoever is ahead waits a frame now and then
   if(RB.frame%6!==0)return false;
   if(!NET.host)return RB.frame-RB.hf-(RB.hadv||0)>2;
@@ -4682,12 +4758,24 @@ addEventListener('pagehide',()=>{if(NET.on||NET.conn)netSend({t:'bye'})}); // cl
 // keep-alive and lag: ping once a second; 10 s of silence = gone
 setInterval(()=>{if(!NET.on)return;const now=performance.now();
   const quiet=NET.inMatch?4000:10000; // mid-match the game is frozen anyway: give up on a silent player after 4 s
-  if(NET.host){netBroadcast({t:'ping',ts:now});for(const g of [...NET.guests])if(g.ok&&now-g.lastMsg>quiet)hostLost(g,'lost connection')}
+  if(NET.host){netBroadcast({t:'ping',ts:now});NET.slotPing=(NET.lineup||[]).map((id,i)=>id==='h'?0:id==='cpu'?-1:((NET.guests.find(x=>x.id===id)||{}).ping??-2));for(const g of [...NET.guests])if(g.ok&&now-g.lastMsg>quiet)hostLost(g,'lost connection')}
   else{netSend({t:'ping',ts:now});if(NET.lastMsg&&now-NET.lastMsg>quiet)netDrop('Lost connection to the host.')}},1000);
-window.TableTopShowdown.net=()=>({frame:WATCH.on?WATCH.f:RB.frame,on:RB.on,watching:WATCH.on,me:NET.me,n:RB.n,own:RB.own,desync:WATCH.on?WATCH.desync:RB.desync,rollbacks:RB.rollbacks,stalls:RB.stalls,sums:WATCH.on?WATCH.sums:RB.sums,code:NET.code,room:roomLine(),ping:NET.ping,names:NET.names,lineup:NET.lineup,queue:NET.queue,next:NET.next,nextQueue:NET.nextQueue,phase:S&&S.phase,hp:S&&S.f.map(f=>Math.round(f.hp)),hash:S&&stateHash(S)});
+window.TableTopShowdown.net=()=>({frame:WATCH.on?WATCH.f:RB.frame,on:RB.on,watching:WATCH.on,me:NET.me,n:RB.n,own:RB.own,desync:WATCH.on?WATCH.desync:RB.desync,rollbacks:RB.rollbacks,stalls:RB.stalls,thinned:NET.thinned|0,delay:RB.delay,stallT:Math.round(RB.stallT||0),paused:NET.paused||null,bg:!!BG,sums:WATCH.on?WATCH.sums:RB.sums,code:NET.code,room:roomLine(),ping:NET.ping,names:NET.names,lineup:NET.lineup,queue:NET.queue,next:NET.next,nextQueue:NET.nextQueue,phase:S&&S.phase,hp:S&&S.f.map(f=>Math.round(f.hp)),hash:S&&stateHash(S)});
+window.TableTopShowdown.pause=()=>togglePause();
 audUI();
 $('nHost').onclick=()=>openSetup('online');$('nJoin').onclick=netJoin;$('nCode').addEventListener('keydown',e=>{if(e.key==='Enter')netJoin()});$('nCode').addEventListener('input',e=>{const v=e.target.value.toUpperCase().replace(/[^A-Z]/g,'').slice(0,4);if(v!==e.target.value)e.target.value=v});
 $('nBack').onclick=()=>{netReset();show('sTitle');netStatus('')};
+
+/* ---- tabbing out mid-match: browsers stop drawing hidden tabs (no animation frames) and slow normal timers to once a second.
+   A tiny worker keeps a 60Hz beat going, so an online match keeps running (and the others don't freeze waiting) while you're
+   in another tab. Phones that suspend the whole browser can't be helped: everyone sees "Waiting for ..." instead. ---------- */
+let BG=null;
+function bgTimer(on){if(on&&!BG){try{BG=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),16)'],{type:'text/javascript'})));BG.onmessage=bgBeat}catch(e){BG=null}}
+  else if(!on&&BG){try{BG.terminate()}catch(e){}BG=null}}
+function bgBeat(){if(!document.hidden||!S||attract)return;const now=performance.now(),dt=Math.min(100,now-last);last=now;simAdvance(dt)}
+document.addEventListener('visibilitychange',()=>{const away=document.hidden;bgTimer(away&&mode==='online'&&NET.inMatch);
+  if(mode==='online'&&NET.inMatch&&RB.on&&NET.me>=0){keys.clear();touchBits=0;const m={t:'away',p:NET.me,on:away?1:0};if(NET.host)netBroadcast(m);else netSend(m)}
+  if(!away){last=performance.now()}});
 
 /* ---- main loop: fixed 60 steps per second ---- */
 let acc=0,last=performance.now(),overShown=false;
@@ -4697,25 +4785,35 @@ let acc=0,last=performance.now(),overShown=false;
 let IP=null;
 function ipSnap(){IP=S?{s:S,f:S.f.map(f=>[f.x,f.y]),p:new Map(S.proj.map(q=>[q,[q.x,q.y]]))}:null}
 function renderSmooth(){
-  if(!S||!IP||IP.s!==S||paused||S.freeze>0||S.phase==='over')return render();
-  const a=Math.max(0,Math.min(1,acc/(1000/FPS))),put=[];
-  const lerp=(o,p)=>{const dx=o.x-p[0],dy=o.y-p[1];if(Math.abs(dx)>40||Math.abs(dy)>40)return;put.push([o,o.x,o.y]);o.x=p[0]+dx*a;o.y=p[1]+dy*a}; // big jumps (teleports, respawns) aren't smoothed
-  S.f.forEach((f,i)=>{if(IP.f[i])lerp(f,IP.f[i])});
-  for(const q of S.proj){const p=IP.p.get(q);if(p)lerp(q,p)}
-  try{render()}finally{for(const[o,x,y]of put){o.x=x;o.y=y}}
+  if(!S){render();return}
+  const put=[],keep=o=>put.push([o,o.x,o.y]);
+  if(IP&&IP.s===S&&!paused&&!(S.freeze>0)&&S.phase!=='over'){
+    const a=Math.max(0,Math.min(1,acc/(1000/FPS)));
+    const lerp=(o,p)=>{const dx=o.x-p[0],dy=o.y-p[1];if(Math.abs(dx)>40||Math.abs(dy)>40)return;keep(o);o.x=p[0]+dx*a;o.y=p[1]+dy*a}; // big jumps (teleports, respawns) aren't smoothed
+    S.f.forEach((f,i)=>{if(IP.f[i])lerp(f,IP.f[i])});
+    for(const q of S.proj){const p=IP.p.get(q);if(p)lerp(q,p)}}
+  if(RB.on)S.f.forEach((f,i)=>{const v=VIS[i];if(!v||(!v.dx&&!v.dy))return;if(!put.some(e=>e[0]===f))keep(f);f.x+=v.dx;f.y+=v.dy}); // a rollback moved them: glide over a few frames instead of snapping
+  try{render();waitBanner()}finally{for(const[o,x,y]of put){o.x=x;o.y=y}}
 }
-function loop(now){
-  requestAnimationFrame(loop);
-  const dt=Math.min(100,now-last);last=now;
-  if(S&&!paused){
+function waitBanner(){ // online and stuck waiting on someone for more than half a second: say who, instead of looking frozen
+  if(!RB.on||attract||paused||!S||S.phase==='over'||!(RB.stallT>500))return;const p=rbWaiting();if(p<0)return;
+  const nm=(NET.names[p]||'P'+(p+1));g.save();g.fillStyle='#000a';g.fillRect(W/2-200,H/2-34,400,62);g.font='26px Bangers,Impact,sans-serif';g.textAlign='center';g.fillStyle='#ffd34d';
+  g.fillText('WAITING FOR '+nm.toUpperCase()+'...',W/2,H/2);g.font='12px Rubik,sans-serif';g.fillStyle='#cfd3e6';g.fillText('Their connection or browser stopped sending. The match carries on when they are back.',W/2,H/2+20);g.restore()}
+function simAdvance(dt){if(!S||paused)return;
     acc+=dt;
-    if(RB.on){let n=0;while(acc>=1000/FPS&&n<4){acc-=1000/FPS;n++;if(rbSkip())continue;ipSnap();if(!rbTick()){acc=0;break}sfx()}if(acc>1000)acc=0}
+    if(RB.on){let n=0,stalled=false,ticked=false;while(acc>=1000/FPS&&n<3){acc-=1000/FPS;n++;if(rbSkip())continue;ipSnap();if(!rbTick()){acc=0;stalled=true;break}ticked=true;sfx()}
+      if(acc>250)acc=250; // a slow device stops trying to catch up all at once (that spirals: every extra frame can mean another rewind); the clock sync evens it out
+      RB.stallT=stalled?(RB.stallT||0)+dt:ticked?0:(RB.stallT||0)}
     else if(WATCH.on){let n=0;const back=watchBacklog(),cap=back>12?3:back>5?2:1;while(acc>=1000/FPS&&n<4){acc-=1000/FPS;n++;for(let k=0;k<cap;k++){if(!watchTick())break;sfx()}}if(acc>1000)acc=0} // watchers: catch up a little faster when they fall behind
     else while(acc>=1000/FPS){acc-=1000/FPS;ipSnap();const I=REPLAY?replayInputs():readInputs();if(!REPLAY)demoRec(DEMO.n,I);SIM.step(S,I);sfx()}
     if(!attract&&S.phase==='over'&&S.pt>90&&!overShown){overShown=true;const w=S.f[S.winner],c=CH[w.c];
       victoryStats(S);endText(S,w);demoEnd();show('sOver');updOverBtns();replayCheck();onlineOver()}
     if(S.phase!=='over')overShown=false;
-  }
+}
+function loop(now){
+  requestAnimationFrame(loop);
+  const dt=Math.min(100,now-last);last=now;
+  if(S&&!paused&&!(document.hidden&&BG))simAdvance(dt); // hidden tab with the worker beat running: the worker drives it
   renderSmooth();
   const sv=$('sViewer');if(sv&&sv.classList.contains('on'))drawViewer();
 }

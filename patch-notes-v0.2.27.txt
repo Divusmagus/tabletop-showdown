@@ -1,0 +1,50 @@
+TABLETOP SHOWDOWN - PATCH NOTES v0.2.27
+Released 2026-12-07
+
+ONLINE
+- Long 3-4 player matches no longer get laggier the longer they go. When someone's connection
+  couldn't keep up, button messages piled up in a queue and the delay kept growing all match.
+- Button presses now travel on their own fast "fire and forget" channel. A late or lost packet no
+  longer holds up everything behind it. Nothing is lost for good: every packet carries all the frames
+  the other side hasn't confirmed yet, so the next one fills any gap.
+- The input delay now adjusts during the match: it goes up a frame when a connection gets slow or the
+  game keeps waiting, and comes back down once things are calm.
+- Rewinds are smoother: when the game corrects a wrong guess, fighters glide to the right spot over a
+  few frames instead of snapping.
+- Slow devices no longer spiral: they catch up a little at a time instead of all at once.
+- Connection dots: the bottom left shows a dot per player. Green good, yellow so-so, red slow, grey
+  means the game is waiting on them right now.
+- If the game has to wait for someone for more than half a second, it says "WAITING FOR <NAME>"
+  instead of looking frozen.
+
+PAUSE (ONLINE)
+- Anyone can pause an online match (Pause button, Esc, or Start on a controller). Everyone's game
+  stops on the pause screen, which says who paused it. Anyone can resume. "Leave match" is on the
+  pause screen. (Before, pausing popped up a browser box that froze that player's game for everyone.)
+
+TABBING OUT
+- Switching to another tab no longer freezes the match for everyone: your game keeps running in the
+  background (your fighter just stands there) and everyone gets a "TABBED OUT" / "IS BACK" message.
+  Phones that put the whole browser to sleep can't be kept running; everyone sees "Waiting for ..."
+  and the match carries on when they're back (or a CPU takes over after 4 seconds).
+
+STAGES
+- Erebus's Lair: Unda comes out much more often, about every 30 seconds (it was roughly once every
+  80-90 seconds). The water still stirs first as a warning.
+- Erebus's Lair: the vortex fights back. It drags anyone in it toward the centre, harder the longer
+  they stay, and its damage climbs from 10 to 40 every half second. You can still walk to the edge
+  and jump out.
+- Goldenfields: a hill giant boulder about every 18 seconds (was about every 21).
+
+3-4 PLAYER MATCHES
+- Less stunlocking in free-for-alls. When different players take turns hitting the same person, each
+  new attacker's hit is less likely to make them flinch (the same 20% steps as hitting someone with the
+  same attack twice, down to 20%). It resets after a second without being hit. One player comboing
+  someone alone works exactly like 1v1. 1v1 and team matches are unchanged.
+- Grabs work better in crowds. Tenebrund's Cheese Grater and Tedd's bear hug now go for whoever is in
+  reach (the one in front first) instead of only the closest opponent, and Tenebrund turns to grab
+  someone right behind him instead of dashing away.
+- Grab armor. While Tenebrund or Dhorvos is holding someone, hits from other players no longer knock
+  them out of it until 150 damage has landed on them during that hold. Supers, launchers and
+  unblockable attacks still break it.
+- 2v2: teammates walk through each other now instead of bumping into each other.

@@ -1,0 +1,37 @@
+TABLETOP SHOWDOWN - PATCH NOTES v0.2.25
+Released 2026-12-07
+
+NEW FIGHTERS (6)
+They use simple drawn art until their sprite sheets are made. Balance is a first pass: expect changes
+after playtesting.
+
+- Sarric Barkfoot (Descent into Avernus) - Wildcard
+  S1 Summon Beast: cycles Giant Constrictor Snake, Giant Spider web, Giant Hawk (icon over his head).
+  S2 Healing Spirit: a unicorn spirit heals him and nearby teammates for 10%.
+  Passive Wild Shape: light/heavy sometimes become a Panther, Wolf or Bear attack.
+  Super Polymorph: becomes a Giant Ape for 8s. Tenebrund gets a bath first.
+
+- Dhorvos (Through Rough Tides) - Grappler
+  S1 Anchor Hook: drags them back to him. S2 Feeding Frenzy: unblockable bite that heals.
+  Passive Bear Totem Rage: bite damage builds rage (more damage, takes less except Psychic).
+  Super Rose From Depths Unknown: dives under the floor, erupts under them, slams them down.
+
+- Reggie (Through Rough Tides) - All-rounder
+  Heavy is a Headfirst Charge. S1 Rig a Cannon. S2 Blunderbuss cone blast with recoil.
+  Passive Powder Keg: gunpowder hits stack more damage. Super Astral Fleet shells the stage.
+
+- Miss Fit (Christmas one-shots) - Rushdown
+  Passive Splits Stance: faster and low to the ground (standing-height attacks go over her), slides
+  up walls for 3s (hold toward the wall), no slipping. Attacking or jumping stands her up; 5s without
+  attacking puts her back down. S1 Splits Slide (leaves a slick trail, back into the splits).
+  S2 Mistletoe. Super Candy Cane Pole.
+
+- The Chosen (Princes of the Apocalypse) - All-rounder
+  Mace and shield. S1 Command cycles FLEE! / KNEEL! / HALT!. S2 Divine Smite.
+  Each Smite that lands adds a follower (up to 3). Super Rally the Faithful sends them at your
+  enemies (50 HP each). Needs at least one follower.
+
+- Domin McGruber (Beyond the Nest) - Zoner
+  Knife and shock baton. S1 Sensor Beacon (scans an enemy it hits). S2 Turret Shot from the ship at
+  the beacon or a scanned enemy. Passive Target Lock: +20% damage to scanned enemies.
+  Super Lock-On Barrage: homing missiles.
